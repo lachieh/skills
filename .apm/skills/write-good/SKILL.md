@@ -41,7 +41,7 @@ Rule numbers are stable ids. A removed rule leaves a gap.
 
 ## Voice
 
-12. Lead with the conclusion, then give the evidence, mechanism, consequence,
+12. State the conclusion early, then give the evidence, mechanism, consequence,
     and next step the reader needs. "The new parser is three times faster on
     files over 10 MB", not "After a lot of testing, some interesting results
     emerged".
@@ -61,7 +61,7 @@ Rule numbers are stable ids. A removed rule leaves a gap.
     rhythm, fragment, typo, or "in my experience".
 19. Keep every sentence the reader needs, and no more.
 20. Start a reply with the answer. "Yes, it runs offline.", not "Great question!
-    Let's take a look".
+    Let's take a look". Cut praise that does not change the answer.
 21. End on the decision, the ask, a concrete question, what is ready, or thanks.
     "Reply if the export drops a row.", not "I hope this helps", "Feel free to
     reach out with any questions", or a signature.
@@ -71,18 +71,20 @@ Rule numbers are stable ids. A removed rule leaves a gap.
 22. Use the concrete word, never "honest", "load-bearing", or "seam": accurate
     or candid, required or structural, boundary or interface.
 23. Give the action, fact, or result, not delve, fostering, garner, interplay,
-    pivotal, showcase, tapestry, testament, underscore, or vibrant. "The team
-    fixed 40 bugs before launch", not "a testament to the team's care".
+    pivotal, showcase, abstract tapestry, testament, underscore, or promotional
+    vibrant. "The team fixed 40 bugs before launch", not "a testament to the
+    team's care".
 24. Back crucial, enduring, enhance, intricate, significant, quick, simple, and
     easy with the evidence: why it matters, how long it lasts, what improved,
-    the measured change. "Builds dropped from 90 seconds to 20", not "a
-    significant speedup".
+    what makes it complex, the measured change. "Builds dropped from 90 seconds
+    to 20", not "a significant speedup".
 25. Use the plain word, not unlock, elevate, supercharge, seamless, robust,
     leverage, utilize, empower, streamline, cutting-edge, game-changing, or
     reimagined. "Reads your CSV files as they are", not "seamlessly leverage
     your data".
 26. Name the mechanism, not bedrock, endgame, flywheel, gold-plating, north
-    star, wedge, evacuate, or ratchet. "The number we report, time to first
+    star, wedge as product jargon, evacuate for code that moved, or ratchet
+    where the mechanism has a clearer name. "The number we report, time to first
     deploy", not "our north star".
 27. Keep a technical term that names a concrete thing: test harness, vector
     index, graphics surface, language primitive, monotonic ratchet. Judge
@@ -231,7 +233,7 @@ Runs on Windows. Config moved to grid.toml, a breaking change.
 </material>
 <draft>
 Acme Grid 2 is out. It starts in 0.8 seconds, down from 4, and it runs on
-Windows now. The config moved to grid.toml, which is a breaking change.
+Windows. The config moved to grid.toml, which is a breaking change.
 </draft>
 <rationale>Bluesky shows no formatting, so it is plain text. The breaking change
 is in because the reader has to act on it.</rationale>

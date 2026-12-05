@@ -34,17 +34,18 @@ tell. Rule numbers are stable ids.
     16 of the 29 audits, engines named the company far less for the buyer's
     words than for the category's.
 11. Say who it is for, who it is not for, and what it cannot do. Compare in a
-    table with his own row filled in.
+    table with his own row filled in. A fact about someone else comes from a
+    page you opened, or it is a `TODO`.
 12. Open each cited page and find the words that support the sentence.
-13. Cite research a reader can open. Unpublished numbers shape the page and stay
-    out of it.
+13. Cite research a reader can open. Someone else's unpublished numbers shape
+    the page and stay out of it. His own numbers go in.
 14. When an AI answer has a fact about him wrong, check his own pages first.
     They were the source in 13 of the 29 audits.
 15. Put statistics, quotations, and sources where the reader needs them. Adding
-    them to win citations had no measured effect (C-SEO Bench, 2025: "largely
-    ineffective"), nor did schema added for AI (Ahrefs, 2026) or `llms.txt`
-    (Google Search "ignores" it). Write one page for a question and its
-    variants, for people.
+    them to win citations had no measured effect (C-SEO Bench, arXiv 2506.11097:
+    "largely ineffective"), nor did schema added for AI (Ahrefs, 2026) or
+    `llms.txt` (Google Search "ignores" it). Write one page for a question and
+    its variants, for people.
 16. Before and after publishing, ask each engine the question in a fresh
     session, more than once. Note whether it cites the page, names him, and has
     his facts right.
