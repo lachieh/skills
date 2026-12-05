@@ -78,6 +78,8 @@ Use the procedure that owns the work rather than restating it here.
   `herdr-delegation` when the human asks for Herdr.
 - Load `typescript-best-practices` before the first `.ts` or `.tsx` edit.
 - Maintain writing with `technical-writing` and `unslop`.
+- Write the posts, articles, and marketing copy Lachie publishes with
+  `write-good`.
 - Make a repeated agent mistake impossible with `correct`.
 - Carry work through quality gates, review, CI, and merge with `shipit` when
   the human asks to ship, merge, or land it.

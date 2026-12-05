@@ -7,7 +7,7 @@ Install from this repository's default branch using your client's native tools.
 
 - `lachie-mode`: the working mode; boss-led delegation, strict principles, and verified artifacts. Start here.
 - Procedures: `architect`, `arena`, `swarm`, `interrogate`, `how`, `why`, `tdd`, `blast-radius`, `figure-it-out`, `project-bootstrap`, `project-operations`, `working-session`, `herdr-delegation`, `handoff`, `podcast`, `shipit`, `release`, `tidy`, `show-me-your-work`, `recall`, `teach`, `correct`.
-- Writing and cleanup: `technical-writing`, `unslop`, `deslop`, `no-comments`, `typescript-best-practices`.
+- Writing and cleanup: `technical-writing`, `write-good`, `unslop`, `deslop`, `no-comments`, `typescript-best-practices`.
 - Verification: `create-verification-skill`, `maintain-verification-skill`, `benchmark-checklist`, `configure-models`.
 - Skill maintenance: `reflect`.
 - Principles: every `principle-*` skill is a strict rule loaded before the decision it governs.
