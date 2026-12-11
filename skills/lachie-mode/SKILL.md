@@ -68,7 +68,10 @@ Use the procedure that owns the work rather than restating it here.
 - Design a bespoke long-running workflow with `figure-it-out`. A multi-day
   infrastructure or data migration counts.
 - Keep an audit trail with `show-me-your-work`.
-- Rebuild prior context with `recall`.
+- Answer status and rebuild prior context with `recall`.
+- Fix the instruction behind a mistake in this thread with `reflect`.
+- Run the overnight dream with `dream` only when the human or a scheduled task
+  asks for it.
 - Explain for learning with `teach`.
 - Build repo-grounded practice questions for architect, PM, and CEO interviews
   with `interview-questions`.
@@ -99,8 +102,6 @@ that depends on them.
 
 - `project-bootstrap` creates a repository on the reference architecture, or
   aligns an existing one with it.
-- `reflect` turns the lessons of a session, named threads, or a period of work
-  into skill and mode changes.
 
 ## Delegate
 

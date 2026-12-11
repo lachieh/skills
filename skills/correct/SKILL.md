@@ -9,7 +9,8 @@ Use this when the same agent mistake has been corrected more than once, when
 the human has given the same instruction twice, when agents keep applying the
 same workaround, or when asked to make those mistakes impossible.
 `principle-encode-lessons-in-structure` picks a prevention mechanism during
-ordinary work. `reflect` reviews sessions and proposes skill and mode edits.
+ordinary work. `reflect` fixes the instruction behind a mistake in one thread, and `dream`
+does the same overnight across all of them.
 This procedure reads repository history and lands the preventing change.
 
 The boss owns the class list, the level choice, the proof, and the rule
