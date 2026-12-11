@@ -1,87 +1,52 @@
 ---
 name: recall
-description: Rebuild recent working context from authorized session records, live repository state, and project history, then return a compact current-state brief or work timeline. Use when resuming work, or when the human says something was already done or solved elsewhere.
+description: Answer where work stands, from live repository, pull request, and deploy state first and session records second. Use when resuming work, when Lachie asks for status, or when he says something was already done or decided elsewhere.
 ---
 
 # Recall
 
-Before starting or resuming work, reconstruct the user's recent context and
-return a compact account of where the work stands and what should happen next.
-
-Keep the search scoped. Delegate heavy record reading while the boss retains
-only findings, artifact pointers, conflicts, and the final brief.
-
-Context comes from two records. Authorized session records show what this agent
-and the user did and decided. Shared project evidence contains activity around
-the same code, including reports, fixes, reversions, incidents, source history,
-issues, documents, and error tracking. Use `why` to investigate that shared
-record rather than reconstructing history from session records alone.
+Recall answers "where's this at?", "is this done?", "what's left?", and "we
+already did this" with evidence, briefly. Live state is the record. Session
+records explain how it got there.
 
 ## Procedure
 
-1. Classify the request. Recall combines recent context across sessions before
-   work resumes. For one known session, use the host's authorized resume
-   capability when available instead of mining a corpus. Turning repeated work
-   into automation is a different workflow. When the human asks what was done,
-   return a timeline: one dated line per session with its outcome, in place of
-   the output contract below. If the user already supplied a complete
-   current-state capsule, use it and skip record mining.
-2. Lock the scope. State the time window, named topic, and workspace. Default to
-   the active workspace and the last seven days. Preserve an explicit request
-   for all available history rather than silently narrowing it. When the human
-   says the answer is in another project, search that project's records and
-   checkout too. One search term that finds nothing does not show the thing is
-   absent: search the names the human used and the files that would hold it.
-3. Discover the current host's capabilities for authorized session discovery
-   and reading, such as the host's thread tools or `atuin threads`. Use only
-   records belonging to the scoped workspaces. Exclude the
-   current session and records identified by the host as delegated, evaluation,
-   or test runs. Do not guess storage paths or inspect unrelated records. Record
-   unavailable capabilities as coverage limits.
-4. For one or two candidate sessions, search directly. For a larger corpus,
-   divide it into independent time or record slices and delegate them in
-   parallel. Resolve the `exploration` role at `S` size through
-   `configure-models`.
-5. Give every explorer the same topic terms and schema. Order candidates by
-   observed modification time rather than identifier. Search for the topic
-   first, read only relevant regions, and return one block per session with:
-   topic, user goal, decisions, open threads, struggles and corrections,
-   artifacts, and the host's stable session identifier. Raw records remain with
-   the explorers.
-6. When the request names a feature, file, subsystem, area, or bug, run `why` in
-   parallel with session mining. Ask it for current state, attempts that did not
-   hold, and reports that remain open. Reuse its source investigators and
-   evidence rules. Searches with no result and unavailable authorized sources
-   remain findings. Skip this sweep only for activity recall with no named
-   target.
-7. Verify mined claims against live state. Discover and use the repository's
-   available source-control and issue-tracker capabilities. Check branches,
-   commits, pull requests, issues, and artifacts that the search surfaced. When
-   the answer depends on exact agent actions, inspect the complete authorized
-   session record rather than relying on an excerpt.
-8. Have the boss reconcile conflicts, verify central claims, and write the brief
-   below. Delegated summaries are leads, not final evidence.
+1. **Answer the question asked.** A status question gets a status, and "we
+   already fixed this" gets the fix. A timeline is only for a request for one.
+2. **Follow Lachie's pointer first.** When he names a thread, project, commit,
+   or link, or quotes an earlier message, read that first. Treat it as the
+   answer unless the evidence contradicts it. When it does, show the evidence.
+   Do not argue for an alternative design.
+3. **Read live state.** In each repository involved:
+   - `git status`, recent `git log`, and whether the branch is behind local
+     and remote `main`.
+   - Open and recently merged pull requests.
+   - The latest release or deploy, and whether it includes the work.
+   - Other worktrees of the same repository that hold related work.
+4. **Search sibling projects.** When the answer could live in another project,
+   search its checkout and configuration, such as `mise.toml`, `AGENTS.md`,
+   and its local skills, as well as its history. One search term that finds
+   nothing does not show the thing is absent. Search the names Lachie used.
+5. **Read session records last.** Use `atuin threads search` and `atuin threads
+   show`, or the host's thread tools, for the decisions and reasons that live
+   state does not hold. Read only the relevant parts. For a large span, split
+   the records by project and delegate reading through `configure-models` with
+   the `exploration` role at `S`. Keep only findings and thread ids.
+6. **Check before repeating work.** When the task looks like work that was
+   started elsewhere, confirm it is not already done before you start it.
+7. **After `/compact`**, reread the decisions this thread made before acting on
+   your summary of them.
 
-## Output Contract
+## Answer
 
-Lead with the capsule, then threads, problems, and next move.
+- **Status.** One to three lines answering the question, each claim checked
+  against live state. Tag work items with `[merged #N]`, `[open PR #N]`,
+  `[in flight <branch>]`, `[uncommitted]`, `[released <version>]`, or
+  `[not started]`.
+- **Waiting on you.** Only what Lachie must do himself. For each item, say
+  exactly what to do and why. Leave out anything the agent can find out or do.
+- **Next.** The next action, which you then take unless it is his.
 
-- **Capsule.** At most five bullets describing the work and its overall state.
-- **Threads.** One line each, prefixed with exactly one status tag:
-  `[merged #N]`, `[open PR #N]`, `[in flight <branch>]`,
-  `[verified, uncommitted]`, `[reverted #N]`, or
-  `[planned, not started]`.
-- **Problems.** At most five recurring problems. Include continuing reports and
-  any fix that shipped and was reverted.
-- **Next move.** The single most useful concrete action.
-
-Exclude adjacent work unless it blocks the named topic. Cut detail before
-cutting thread coverage. Apply `unslop`, cite session findings by stable host
-identifier, cite shared evidence by its source identifier or link, and remove
-private context from public output.
-
-## Completion
-
-Reply with the brief in the output contract. Every central current-state claim
-must be checked against live evidence or labeled with its coverage limit. The
-boss owns the synthesis and next-action judgment.
+When Lachie asks for a timeline, write one dated line per thread with its
+outcome to a file and link it. Cite threads by id and shared evidence by link.
+Keep private details out of any public output.
