@@ -9,7 +9,7 @@ Exit codes: 0 digest written, 3 nothing to do yet, 4 another dream holds the loc
 """
 import argparse, concurrent.futures as cf, datetime as dt, json, os, re, shutil, subprocess, sys, tempfile
 
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "lachie", "dream")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "lachie", "dream")
 LOCK = os.path.join(STATE, "lock")
 STATE_FILE = os.path.join(STATE, "state.json")
 MIN_GAP_HOURS = 20
@@ -33,7 +33,7 @@ REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 EMPHASIS = re.compile(
     r"\b(again|already (said|told|did|fixed|decided)|i thought (we|i)|ftr|from now on|every time|"
     r"keep (asking|doing)|how many times|remember|stop (asking|doing)|why did you|i said)\b", re.I)
-QUOTE = re.compile(r"\[(assistant[- ]quote|Assistant quote)\]|t3-citation://", re.I)
+QUOTE = re.compile(r"\[assistant[- ]quote|t3-citation://", re.I)
 ASKED = re.compile(r"(should i|want me to|shall i|say the word|do you want|would you like)[^?\n]*\?\s*$", re.I)
 APPROVAL = re.compile(r"^\s*(yes|yep|yeah|do it|go( ahead)?|approved|merge it|ship it|/\S*shipit|ok go|do this)\b", re.I)
 PRIVATE_DIRS = ("ClaudeProbe", "/private/var/folders", "/tmp/", "/T/tmp.")
@@ -49,17 +49,6 @@ def read_state():
             return json.load(f)
     except FileNotFoundError:
         return {}
-
-
-def parse(stamp):
-    if not stamp:
-        return dt.datetime.min.replace(tzinfo=dt.timezone.utc)
-    stamp = stamp.replace("Z", "+00:00")
-    head, _, zone = stamp.partition("+")
-    if "." in head:
-        whole, frac = head.split(".")
-        head = f"{whole}.{frac[:6].ljust(6, '0')}"
-    return dt.datetime.fromisoformat(f"{head}+{zone}" if zone else head)
 
 
 def text_of(message):
@@ -81,7 +70,7 @@ def digest(row, since):
                            capture_output=True, text=True, timeout=180)
     if shown.returncode:
         return None
-    turns, tail, first_seen = [], "", False
+    turns, tail, opening = [], "", True
     for message in json.loads(shown.stdout)["messages"]:
         text = text_of(message)
         if message["role"] == "assistant":
@@ -89,14 +78,14 @@ def digest(row, since):
             continue
         if message["role"] != "user" or not text or text.startswith(NOT_HUMAN):
             continue
-        if parse(message.get("timestamp")) < since:
-            first_seen = True
+        if opening and text.startswith(AGENT_BRIEF):
+            return None
+        opening = False
+        if dt.datetime.fromisoformat(message["timestamp"]) < since:
             continue
         text = REMINDER.sub("", GOAL_WRAPPER.sub("", text)).strip()
         if not text or text.lower() in FILLER:
             continue
-        if not turns and not first_seen and text.startswith(AGENT_BRIEF):
-            return None
         turns.append({
             "agent_before": tail[-700:],
             "human": text[:3000],
@@ -140,7 +129,7 @@ def start(args):
                             capture_output=True, text=True, check=True).stdout
     rows = [json.loads(line) for line in listed.splitlines() if line.strip()]
     rows = [r for r in rows if not any(p in (r.get("cwd") or "") for p in PRIVATE_DIRS)]
-    window = parse(since)
+    window = dt.datetime.fromisoformat(since)
     with cf.ThreadPoolExecutor(12) as pool:
         threads = [t for t in pool.map(lambda r: digest(r, window), rows) if t]
     if len(threads) < MIN_THREADS and not args.force:
