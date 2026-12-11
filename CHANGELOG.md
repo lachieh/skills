@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.15.0
+
+### Minor Changes
+
+- b796304: Add `dream`, an overnight pass that reads the threads Lachie started, lands recurring lessons as merged changes, cleans agent memory, and leaves a morning summary. Rework `reflect` to fix the instruction behind a mistake in the current thread right away, and `recall` to answer status from live repository state first.
+
 ## 0.14.0
 
 ### Minor Changes
