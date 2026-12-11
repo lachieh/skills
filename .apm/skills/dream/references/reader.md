@@ -5,7 +5,8 @@ dream. Read only. Edit nothing, run nothing that changes state, and send
 nothing outside this report.
 
 Shard: `<shard path>`
-Working directories: `<cwds from the manifest>`
+Project checkout: `<resolved checkout, or none>`
+Memory directory: `<project memory path, or none>`
 
 Each line of the shard is one thread: `{id, harness, project, cwd, branch,
 started, updated, title, turns}`. Each turn has `human`, which is what Lachie
@@ -30,9 +31,10 @@ turn is ambiguous, and read only the part you need.
    lived.
 
 For every candidate, check the instruction text the agent was running under:
-the `AGENTS.md` or `CLAUDE.md` in its working directory, the project's local
-skills, and agent memory for that project. Say whether the rule is already
-written there, missing, or contradicted by it.
+the `AGENTS.md` or `CLAUDE.md` in the project checkout, the project's local
+skills, the shared skills it loaded, and the memory directory. Say whether
+the rule is already written there, missing, or contradicted by it. With no
+checkout, say `unchecked`.
 
 Drop anything Lachie later reversed. Check the later turns and threads in your
 shard before reporting a lesson. Drop agent-written briefs and notifications
@@ -47,7 +49,7 @@ lesson: <one sentence, stated as what the agent should do>
 kind: rule | standing | fact | context
 scope: global | project:<name>
 threads: <count> — <id> "<quote of at most 20 words>"; ...
-current text: written in <path> | missing | contradicted by <path>: "<line>"
+current text: written in <path> | missing | contradicted by <path>: "<line>" | unchecked
 suggested home: <file or mechanism>
 ```
 

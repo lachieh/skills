@@ -2,19 +2,20 @@
 """Build the private digest a dream reads, and keep the dream's watermark and lock.
 
   gather.py start [--force] [--since RFC3339]   take the lock, write the digest, print the manifest
-  gather.py finish                              advance the watermark to the start time, release the lock
-  gather.py abort                               release the lock, keep the watermark
+  gather.py finish --run ID                     advance the watermark to the run's start, delete the digest, release the lock
+  gather.py abort --run ID                      delete the digest, release the lock, keep the watermark
 
-Exit codes: 0 digest written, 3 nothing to do yet, 4 another dream holds the lock.
+Exit codes: 0 digest written, 1 the run does not hold the lock, 3 nothing to do yet,
+4 another dream holds the lock.
 """
-import argparse, concurrent.futures as cf, datetime as dt, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, concurrent.futures as cf, datetime as dt, json, os, re, shutil, subprocess, sys, tempfile, time, uuid
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "lachie", "dream")
 LOCK = os.path.join(STATE, "lock")
 STATE_FILE = os.path.join(STATE, "state.json")
 MIN_GAP_HOURS = 20
 MIN_THREADS = 3
-LOCK_STALE_HOURS = 6
+LOCK_STALE_HOURS = 18
 
 NOT_HUMAN = (
     "<agent-message", "<system-reminder", "<command-", "<task-notification", "Caveat:",
@@ -23,10 +24,9 @@ NOT_HUMAN = (
     "<subagent_notification", "<permissions", "[T3 Code", "Delegated task node:",
     "Background command", "Update on pull request", "Continue where you left off",
 )
-AGENT_BRIEF = (
-    "Context handoff", "reply with exactly", '"reply with exactly', "You own this task", "Act as the",
-    "You are ", "Goal: ", "Job: ", "Task: ", "Design and run an eval",
-)
+AGENT_BRIEF = re.compile(
+    r"^(Context handoff|\"?reply with exactly|You own this task|Act as the \w+ sub-agent|Design and run an eval)"
+    r"|\bLachie('s)?\b")
 FILLER = {"continue", "continue.", "go", "ok", "retry", "next"}
 GOAL_WRAPPER = re.compile(r"^This thread's goal is already set.*?\n\n", re.S)
 REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
@@ -51,6 +51,11 @@ def read_state():
         return {}
 
 
+def instant(stamp):
+    moment = dt.datetime.fromisoformat(stamp)
+    return moment if moment.tzinfo else moment.replace(tzinfo=dt.timezone.utc)
+
+
 def text_of(message):
     parts = []
     for item in message.get("content") or []:
@@ -65,25 +70,37 @@ def project_of(cwd):
     return match.group(1) if match else "home"
 
 
-def digest(row, since):
-    shown = subprocess.run(["atuin", "threads", "show", row["atuin_id"], "--style", "json"],
-                           capture_output=True, text=True, timeout=180)
-    if shown.returncode:
-        return None
+def read_thread(atuin_id):
+    for attempt in range(3):
+        try:
+            shown = subprocess.run(["atuin", "threads", "show", atuin_id, "--style", "json"],
+                                   capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            continue
+        if shown.returncode == 0:
+            return json.loads(shown.stdout)["messages"]
+        time.sleep(2 ** attempt)
+    return None
+
+
+def digest(row, since, until):
+    messages = read_thread(row["atuin_id"])
+    if messages is None:
+        return "unread", row["atuin_id"]
     turns, tail, opening = [], "", True
-    for message in json.loads(shown.stdout)["messages"]:
-        text = text_of(message)
+    for message in messages:
+        text = REMINDER.sub("", text_of(message)).strip()
         if message["role"] == "assistant":
             tail = text or tail
             continue
         if message["role"] != "user" or not text or text.startswith(NOT_HUMAN):
             continue
-        if opening and text.startswith(AGENT_BRIEF):
-            return None
+        if opening and AGENT_BRIEF.search(text):
+            return "agent", None
         opening = False
-        if dt.datetime.fromisoformat(message["timestamp"]) < since:
+        if not message.get("timestamp") or not since <= instant(message["timestamp"]) < until:
             continue
-        text = REMINDER.sub("", GOAL_WRAPPER.sub("", text)).strip()
+        text = GOAL_WRAPPER.sub("", text).strip()
         if not text or text.lower() in FILLER:
             continue
         turns.append({
@@ -93,10 +110,24 @@ def digest(row, since):
             "approved_a_question": bool(ASKED.search(tail[-300:]) and APPROVAL.search(text) and len(text) < 160),
         })
     if not turns:
+        return "empty", None
+    return "human", {"id": row["atuin_id"], "harness": row["harness"], "project": project_of(row["cwd"]),
+                     "cwd": row["cwd"], "branch": row.get("git_branch"), "started": row["started_at"][:16],
+                     "updated": row["updated_at"][:16], "title": row.get("title"), "turns": turns}
+
+
+def read_run():
+    try:
+        with open(os.path.join(LOCK, "run.json")) as f:
+            return json.load(f)
+    except FileNotFoundError:
         return None
-    return {"id": row["atuin_id"], "harness": row["harness"], "project": project_of(row["cwd"]),
-            "cwd": row["cwd"], "branch": row.get("git_branch"), "started": row["started_at"][:16],
-            "updated": row["updated_at"][:16], "title": row.get("title"), "turns": turns}
+
+
+def release(run):
+    if run:
+        shutil.rmtree(run["digest_dir"], ignore_errors=True)
+    shutil.rmtree(LOCK, ignore_errors=True)
 
 
 def take_lock():
@@ -104,10 +135,9 @@ def take_lock():
     try:
         os.mkdir(LOCK)
     except FileExistsError:
-        age = now().timestamp() - os.path.getmtime(LOCK)
-        if age < LOCK_STALE_HOURS * 3600:
+        if now().timestamp() - os.path.getmtime(LOCK) < LOCK_STALE_HOURS * 3600:
             return False
-        shutil.rmtree(LOCK)
+        release(read_run())
         os.mkdir(LOCK)
     return True
 
@@ -116,34 +146,45 @@ def start(args):
     state = read_state()
     since = args.since or state.get("last_success") or (now() - dt.timedelta(days=7)).isoformat()
     if not args.force and state.get("last_success"):
-        gap = now() - dt.datetime.fromisoformat(state["last_success"])
+        gap = now() - instant(state["last_success"])
         if gap < dt.timedelta(hours=MIN_GAP_HOURS):
             print(json.dumps({"skip": f"last dream finished {gap} ago"}))
             return 3
     if not take_lock():
         print(json.dumps({"skip": "another dream holds the lock", "lock": LOCK}))
         return 4
-    started = now().isoformat()
-    listed = subprocess.run(["atuin", "threads", "list", "--since", since, "--exclude-subagents",
+    started = now()
+    run = {"run": uuid.uuid4().hex[:12], "since": since, "started": started.isoformat(),
+           "digest_dir": tempfile.mkdtemp(prefix="dream-")}
+    with open(os.path.join(LOCK, "run.json"), "w") as f:
+        json.dump(run, f)
+    try:
+        return gather(run, instant(since), started, args.force)
+    except BaseException:
+        release(run)
+        raise
+
+
+def gather(run, since, until, force):
+    listed = subprocess.run(["atuin", "threads", "list", "--since", run["since"], "--exclude-subagents",
                              "--style", "ndjson", "--limit", "100000"],
                             capture_output=True, text=True, check=True).stdout
     rows = [json.loads(line) for line in listed.splitlines() if line.strip()]
     rows = [r for r in rows if not any(p in (r.get("cwd") or "") for p in PRIVATE_DIRS)]
-    window = dt.datetime.fromisoformat(since)
     with cf.ThreadPoolExecutor(12) as pool:
-        threads = [t for t in pool.map(lambda r: digest(r, window), rows) if t]
-    if len(threads) < MIN_THREADS and not args.force:
-        os.rmdir(LOCK)
-        print(json.dumps({"skip": f"{len(threads)} human threads since {since}"}))
+        results = list(pool.map(lambda r: digest(r, since, until), rows))
+    threads = [value for kind, value in results if kind == "human"]
+    unread = [value for kind, value in results if kind == "unread"]
+    if len(threads) < MIN_THREADS and not unread and not force:
+        release(run)
+        print(json.dumps({"skip": f"{len(threads)} human threads since {run['since']}"}))
         return 3
-    out = tempfile.mkdtemp(prefix="dream-")
-    os.chmod(out, 0o700)
     by_project = {}
     for thread in sorted(threads, key=lambda t: t["started"]):
         by_project.setdefault(thread["project"], []).append(thread)
     shards = {}
     for project, items in by_project.items():
-        path = os.path.join(out, f"{re.sub(r'[^\w.-]', '_', project)}.ndjson")
+        path = os.path.join(run["digest_dir"], f"{re.sub(r'[^\w.-]', '_', project)}.ndjson")
         with open(path, "w") as f:
             for item in items:
                 f.write(json.dumps(item) + "\n")
@@ -151,20 +192,15 @@ def start(args):
                            "emphasis": sum(t["emphasis"] for i in items for t in i["turns"]),
                            "approved_questions": sum(t["approved_a_question"] for i in items for t in i["turns"]),
                            "cwds": sorted({i["cwd"] for i in items})}
-    manifest = {"since": since, "started": started, "digest_dir": out,
-                "threads_listed": len(rows), "human_threads": len(threads), "shards": shards}
-    with open(os.path.join(LOCK, "run.json"), "w") as f:
-        json.dump(manifest, f)
-    print(json.dumps(manifest, indent=2))
+    print(json.dumps({**run, "threads_listed": len(rows), "human_threads": len(threads),
+                      "unread": unread, "shards": shards}, indent=2))
     return 0
 
 
-def end(advance):
-    try:
-        with open(os.path.join(LOCK, "run.json")) as f:
-            run = json.load(f)
-    except FileNotFoundError:
-        print("no dream is running", file=sys.stderr)
+def end(run_id, advance):
+    run = read_run()
+    if not run or run["run"] != run_id:
+        print(json.dumps({"error": f"run {run_id} does not hold the lock"}), file=sys.stderr)
         return 1
     if advance:
         state = read_state()
@@ -172,8 +208,7 @@ def end(advance):
         with open(STATE_FILE + ".tmp", "w") as f:
             json.dump(state, f)
         os.replace(STATE_FILE + ".tmp", STATE_FILE)
-    shutil.rmtree(run["digest_dir"], ignore_errors=True)
-    shutil.rmtree(LOCK)
+    release(run)
     print(json.dumps({"watermark": read_state().get("last_success"), "digest_removed": run["digest_dir"]}))
     return 0
 
@@ -184,12 +219,12 @@ def main():
     s = sub.add_parser("start")
     s.add_argument("--force", action="store_true")
     s.add_argument("--since")
-    sub.add_parser("finish")
-    sub.add_parser("abort")
+    for command in ("finish", "abort"):
+        sub.add_parser(command).add_argument("--run", required=True)
     args = parser.parse_args()
     if args.command == "start":
         return start(args)
-    return end(args.command == "finish")
+    return end(args.run, args.command == "finish")
 
 
 if __name__ == "__main__":
