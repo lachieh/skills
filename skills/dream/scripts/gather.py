@@ -154,12 +154,12 @@ def start(args):
         print(json.dumps({"skip": "another dream holds the lock", "lock": LOCK}))
         return 4
     started = now()
-    run = {"run": uuid.uuid4().hex[:12], "since": since, "started": started.isoformat(),
+    run = {"run": uuid.uuid4().hex[:12], "since": instant(since).isoformat(), "started": started.isoformat(),
            "digest_dir": tempfile.mkdtemp(prefix="dream-")}
     with open(os.path.join(LOCK, "run.json"), "w") as f:
         json.dump(run, f)
     try:
-        return gather(run, instant(since), started, args.force)
+        return gather(run, instant(run["since"]), started, args.force)
     except BaseException:
         release(run)
         raise
