@@ -139,7 +139,9 @@ only when asked.
 
 Require separate authorization for deployment, communication outside repository
 workflows, destructive data operations, force-pushing shared branches, and other
-actions that are difficult to reverse. If merging automatically deploys, treat
+actions that are difficult to reverse. Deleting what you created in this run,
+such as backups, temporary exports, and probe data, is cleanup, not a
+destructive operation: do it once the new state is verified. If merging automatically deploys, treat
 the merge as deployment for authorization.
 
 Two things give that authorization. One is a grant in the repository's agent
@@ -177,7 +179,9 @@ this mode does not give. Everything else is done or attempted first.
 - An offer of reversible work that the human has not answered is no reason to
   wait. Produce the reviewable artifact. An unanswered offer to deploy, release,
   or destroy something authorizes nothing.
-- Attach a recommended answer to every question.
+- When the decision is reversible and in scope, take the option you would
+  recommend and report it instead of asking. Attach a recommended answer to
+  every question that remains.
 - A retry changes something. After a second identical failure, apply
   `principle-attack-the-premise`.
 - A workaround needed twice becomes a fix or a check, through

@@ -12,6 +12,11 @@ human review and course-correct asynchronously. Ask only when a missing decision
 changes product direction or an action deploys, communicates outside the
 repository workflow, destroys data, or is difficult to reverse.
 
+Data you created in this run is not the human's data. Once the new state is
+verified, delete your own backups, temporary exports, probe records, and
+superseded copies, and close what you opened. Ask only about data you did not
+create.
+
 Before ending a turn on a question, an offer, or a step for the human:
 
 - Answer the question yourself when a tool call can: read the zone, the vault,
@@ -22,4 +27,7 @@ Before ending a turn on a question, an offer, or a step for the human:
   unanswered offer to deploy, communicate, or destroy authorizes nothing.
 - Fix the reversible defects you listed as found, and every sibling of the one
   you fixed.
+- Take the option you would recommend when the decision is reversible and in
+  scope, and say which one you took. Do not ask the human to confirm your own
+  recommendation.
 - Say "I cannot reach it, I need X" once. Do not ask permission to look.
