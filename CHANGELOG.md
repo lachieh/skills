@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.15.1
+
+### Patch Changes
+
+- 6e294ce: Agents delete the backups, exports, and probe data they created once the new state is verified, and take their own recommended option on reversible in-scope decisions instead of asking to confirm it.
+
 ## 0.15.0
 
 ### Minor Changes
