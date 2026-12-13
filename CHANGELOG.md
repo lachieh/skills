@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.16.0
+
+### Minor Changes
+
+- 29b8f68: Ship a Stop hook for Claude Code and Codex that sends an agent back to work when its reply ends by offering reversible work ("Want me to open the PR?"). Offers to deploy, release, communicate outside the repository, or use a credential still end the turn. The dream and reflect now land hooks that ship in this package instead of leaving them for Lachie.
+
 ## 0.15.1
 
 ### Patch Changes
