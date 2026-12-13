@@ -41,6 +41,8 @@ jobs:
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
       - name: Validate portable source and runtime projections
         run: python3 scripts/verify-package.py
+      - name: Test the Stop hook
+        run: python3 scripts/test-stop-offer.py
       - name: Check generated files
         run: uv run scripts/build-release.py --check
       - name: Find an untagged version on main

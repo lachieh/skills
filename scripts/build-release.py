@@ -15,7 +15,7 @@ import zipfile
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATED = ("skills", "agents", ".codex-plugin", ".claude-plugin", ".cursor-plugin", ".agents/plugins",
+GENERATED = ("skills", "agents", "hooks", ".codex-plugin", ".claude-plugin", ".cursor-plugin", ".agents/plugins",
              "package.json", "index.js", "agent.json", "skills.json")
 CURSOR_FIELDS = ("name", "displayName", "version", "description", "author", "homepage", "repository",
                  "license", "keywords", "category", "tags", "skills", "agents")
@@ -95,11 +95,12 @@ def build(output, tag=None):
                            "location": file.relative_to(output).as_posix(), "content": content.strip()})
         write_json(output / "skills.json", skills)
         shutil.copyfile(ROOT / "scripts/templates/opencode.js", output / "index.js")
+        shutil.copytree(ROOT / "scripts/templates/hooks", output / "hooks")
         write_json(output / "package.json", {
             "name": name, "version": version, "type": "module", "main": "./index.js", "exports": "./index.js",
             "description": manifest["description"], "repository": manifest["repository"], "license": manifest["license"],
             "pi": {"skills": ["./skills"]},
-            "files": ["index.js", "agent.json", "skills.json", "skills/", "agents/",
+            "files": ["index.js", "agent.json", "skills.json", "skills/", "agents/", "hooks/",
                       ".codex-plugin/", ".claude-plugin/", ".cursor-plugin/", ".agents/plugins/"],
         })
     print(f"Built combined native package {version}: {output}")

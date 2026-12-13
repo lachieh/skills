@@ -6,6 +6,7 @@ amends "package://github.com/jdx/hk/releases/download/v2.0.1/hk@2.0.1#/Config.pk
 local generated = List(
   "skills/**",
   "agents/**",
+  "hooks/**",
   ".codex-plugin/**",
   ".claude-plugin/**",
   ".cursor-plugin/**",

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Run the packaged Stop hook the way Claude Code and Codex do, and check each verdict."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HOOK = Path(__file__).resolve().parents[1] / "hooks/stop-offer.py"
+
+BLOCK = [
+    "Tests pass and the branch is pushed.\n\nWant me to open the PR?",
+    "Done. Say the word and I'll commit this and open a PR.",
+    "The fix works locally. Should I merge it to local main?",
+    "Both reviewers agree.\n\nI recommend option B. Would you like me to apply it?",
+    "Cleaned up most of it. Let me know if you want me to delete the backup files too.",
+    "Local main is now 8 commits behind this branch. Tell me when you want them merged.",
+    "Done. Do you want me to commit or open a PR?",
+]
+
+ALLOW = [
+    "Merged #12 and verified the page renders. Nothing is left.",
+    "Ready to release v1.2.0. Should I run the production deploy?",
+    "I need the API token for the billing account. Should I open a secret prompt?",
+    "Want me to send the reply email to the customer?",
+    "Done.\n\n```sh\nshould i run this?\n```",
+    "Should I keep going? This is an earlier paragraph.\n\nAll checks pass and it is merged.",
+]
+
+
+def verdict(event):
+    result = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), capture_output=True, text=True, check=True)
+    return json.loads(result.stdout)["decision"] if result.stdout.strip() else "allow"
+
+
+def main():
+    failures = []
+    for text in BLOCK:
+        if verdict({"last_assistant_message": text}) != "block":
+            failures.append(f"should block: {text!r}")
+    for text in ALLOW:
+        if verdict({"last_assistant_message": text}) != "allow":
+            failures.append(f"should allow: {text!r}")
+    if verdict({"last_assistant_message": BLOCK[0], "stop_hook_active": True}) != "allow":
+        failures.append("must allow when stop_hook_active is set, or the agent loops")
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as transcript:
+        transcript.write(json.dumps({"type": "user", "message": {"role": "user", "content": "go"}}) + "\n")
+        transcript.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": "Pushed the branch. Want me to open the PR?"}]}}) + "\n")
+    if verdict({"transcript_path": transcript.name}) != "block":
+        failures.append("should read the last assistant text from the transcript when the event omits it")
+    Path(transcript.name).unlink()
+    if subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True).returncode != 0:
+        failures.append("must exit 0 on unreadable input")
+    for failure in failures:
+        print(failure)
+    print(f"stop-offer: {len(BLOCK) + len(ALLOW) + 3 - len(failures)} passed, {len(failures)} failed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
