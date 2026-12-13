@@ -96,7 +96,10 @@ after a failed night does not land anything twice.
   editing it, unless that night's snapshot already exists. Delete notes an agent saved that Lachie later contradicted or
   never confirmed, update latest-state facts in place, and keep each index
   short.
-- Leave these for Lachie: harness permission settings, global hooks,
+- A hook, check, or test that ships in `lachie-skills` is a change like any
+  other: land it, release it, and roll it out the same night. Do not ask
+  Lachie first.
+- Leave these for Lachie: harness permission settings,
   credentials, product code, and production deploys. Put each in the summary
   with a recommendation.
 
@@ -120,7 +123,8 @@ it as the final reply. Lead with what changed. Use no preamble.
 - **Landed.** One line per merged pull request, with its link and the lessons
   it carries, each with the number of threads it came from.
 - **Memory.** Notes removed and facts updated, one line each.
-- **Needs you.** At most four decisions, each with a recommended option and
-  what happens if he agrees.
+- **Needs you.** At most four decisions the dream is not allowed to make,
+  each with a recommended option and what happens if he agrees. Anything the
+  dream may land, it has already landed; it never appears here.
 - **Watching.** Lessons seen once, one line each.
 - **Coverage.** Threads read, projects, and anything the dream could not reach.

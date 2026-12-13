@@ -18,6 +18,7 @@
     "skills.json",
     "skills/",
     "agents/",
+    "hooks/",
     ".codex-plugin/",
     ".claude-plugin/",
     ".cursor-plugin/",

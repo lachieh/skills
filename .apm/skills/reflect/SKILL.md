@@ -46,8 +46,9 @@ overnight across every thread, and uses this routing table.
 | One task's detail, or a decision later reversed | Nowhere |
 
 Apply `principle-encode-lessons-in-structure` before writing prose. A rule
-that already failed as prose needs a mechanism, not a second sentence. Changes
-to harness permission settings and global hooks go to Lachie as a
+that already failed as prose needs a mechanism, not a second sentence. A hook
+that ships in `lachie-skills` lands, releases, and rolls out like any other
+change. Only changes to harness permission settings go to Lachie as a
 recommendation.
 
 ## Where the edit lands
