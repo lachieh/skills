@@ -17,6 +17,9 @@ BLOCK = [
     "Cleaned up most of it. Let me know if you want me to delete the backup files too.",
     "Local main is now 8 commits behind this branch. Tell me when you want them merged.",
     "Done. Do you want me to commit or open a PR?",
+    "The build is ready.\n\nTo finish, either:\n- **Allow the credential step:** allow it in Claude Code's permission settings and tell me.\n- **Deploy it yourself:** run the command below with any Cloudflare token that can deploy.\n\n```sh\nnpx wrangler pages deploy public\n```",
+    "You can unblock it either way: add a Claude Code permission rule that allows 1Password access for this repo, or run it yourself.",
+    "Paste the token into the private card and I'll deploy.",
 ]
 
 ALLOW = [
@@ -25,6 +28,7 @@ ALLOW = [
     "I need the API token for the billing account. Should I open a secret prompt?",
     "Want me to send the reply email to the customer?",
     "Done.\n\n```sh\nshould i run this?\n```",
+    "Revoke the old user token under My Profile, API Tokens. Nothing else is left.",
     "Should I keep going? This is an earlier paragraph.\n\nAll checks pass and it is merged.",
 ]
 

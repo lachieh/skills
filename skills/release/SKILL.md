@@ -24,7 +24,9 @@ Nothing else authorizes one:
 
 1. Find the repository's release mechanism in its agent instructions, release
    workflow, and delivery documents. Use that mechanism and no other route to
-   production.
+   production. Production deploys run in CI, never from a local machine. When
+   the repository has no deploy workflow, add one that reads its token from
+   the project vault, land it, and deploy through it.
 2. Name the commit to release and list what it adds since the last release.
    Release the default branch as it stood when the human asked, plus the work
    they asked to ship with it. When other commits have landed since, show them
