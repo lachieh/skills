@@ -29,9 +29,14 @@ Read that file before you act. Do not guess at a setting.
   project, and belongs in `Agent Automation`. Adding one there needs the
   human's session.
 - Before creating an item or a token, look for an existing one in both vaults.
-- A new credential goes in `project-<project>`, and is declared in `fnox.toml`
-  so agents use it by name. When you have no write route to that vault, say so
-  before choosing another store.
+- A new credential goes in `project-<project>`. Declare it in `fnox.toml` only
+  when agents use it locally. A token only CI uses, such as a deploy token, is
+  referenced from the workflow instead. When you have no write route to that
+  vault, say so before choosing another store.
+- Before asking the human for a credential, a permission rule, or to run a
+  command themselves, list both vaults with the service account and search
+  `atuin threads` for where an earlier thread used it. The Stop hook sends
+  back a reply that skips this.
 - Tokens do not expire. Choose no expiry on every token form.
 - Cloudflare tokens are account tokens, not user tokens.
 - A credential you can create through an API or the signed-in browser is

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Stop hook: keep working when a reply ends by offering reversible work.
+"""Stop hook: keep working when a reply ends by offering reversible work, or by
+handing the human a credential step the agent has not tried itself.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
 read the same `{"decision": "block", "reason": ...}` answer from stdout.
@@ -22,6 +23,22 @@ NEEDS_HUMAN = re.compile(
     r"force[- ]push|drop\b|wipe|credential|password|token|secret|sign[- ]?in|log[- ]?in|"
     r"pay|purchase|buy|billing|approve)",
     re.IGNORECASE,
+)
+
+# A reply that hands the human a credential step the agent can usually do itself.
+CREDENTIAL_HANDOFF = re.compile(
+    r"\b(permission (?:rule|setting)s?|allow (?:it|the \w+|this|that) in (?:claude code|the permission)|"
+    r"paste (?:the|a|your|it)\b[^.?!]*\b(?:token|key|secret|credential)|"
+    r"(?:run|deploy|do) (?:it|this|that) yourself|with any [^.?!]*\btoken\b)",
+    re.IGNORECASE,
+)
+
+CREDENTIAL_REASON = (
+    "Your reply hands the human a credential step: \"{ask}\". Try it yourself first. Read the "
+    "project's `project-<project>` and `Agent Automation` vaults with the service account "
+    "(`fnox exec -- op item list --vault <vault>`), and search `atuin threads` for where an "
+    "earlier thread used this credential. Use what you find and finish the work. Only if both "
+    "fail, name the one thing you cannot reach and what you tried."
 )
 
 REASON = (
@@ -78,6 +95,16 @@ def closing_offer(text):
     return None
 
 
+def credential_handoff(text):
+    """Return the sentence that hands the human a credential step, or None."""
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
+    for sentence in re.split(r"(?<=[.?!:])\s+|\n", "\n\n".join(paragraphs[-3:])):
+        if CREDENTIAL_HANDOFF.search(sentence):
+            return sentence.strip()
+    return None
+
+
 def main():
     try:
         event = json.load(sys.stdin)
@@ -85,7 +112,12 @@ def main():
         return 0
     if event.get("stop_hook_active"):
         return 0
-    offer = closing_offer(last_assistant_text(event))
+    text = last_assistant_text(event)
+    ask = credential_handoff(text)
+    if ask:
+        json.dump({"decision": "block", "reason": CREDENTIAL_REASON.format(ask=ask[:200])}, sys.stdout)
+        return 0
+    offer = closing_offer(text)
     if offer:
         json.dump({"decision": "block", "reason": REASON.format(offer=offer[:200])}, sys.stdout)
     return 0
