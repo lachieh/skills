@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.16.1
+
+### Patch Changes
+
+- 9cd4237: The Stop hook now sends an agent back when it hands the human a credential step (a permission rule, a pasted token, "run it yourself") before checking the project vaults and earlier threads. Release says production deploys run in CI, and project-operations keeps CI-only tokens out of `fnox.toml`.
+
 ## 0.16.0
 
 ### Minor Changes
