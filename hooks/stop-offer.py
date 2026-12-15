@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Stop hook: keep working when a reply ends by offering reversible work, or by
-handing the human a credential step the agent has not tried itself.
+"""Stop hook: keep working when a reply ends by offering reversible work, by
+leaving a to-do list of in-scope work, or by handing the human a credential
+step the agent has not tried itself.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
 read the same `{"decision": "block", "reason": ...}` answer from stdout.
@@ -31,6 +32,22 @@ CREDENTIAL_HANDOFF = re.compile(
     r"paste (?:the|a|your|it)\b[^.?!]*\b(?:token|key|secret|credential)|"
     r"(?:run|deploy|do) (?:it|this|that) yourself|with any [^.?!]*\btoken\b)",
     re.IGNORECASE,
+)
+
+# A heading that introduces work the agent left undone.
+LEFTOVER_HEADING = re.compile(
+    r"^\s*(?:#+\s*|\*\*)?(?:still to do|left to do|to ?do|next steps?|open items?|remaining(?: work| items)?|"
+    r"suggested order|follow[- ]?ups?|loose ends)\b[^\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.+)$")
+
+LEFTOVER_REASON = (
+    "Your reply ends on a list of work still to do: \"{item}\". Do every item that is in scope and "
+    "reversible in this turn, using subagents if useful, then report what you did. Keep an item "
+    "on the list only when it deploys or releases, communicates outside the repository, destroys "
+    "data you did not create, or needs a credential or decision only the human has, and say "
+    "which of those it is."
 )
 
 CREDENTIAL_REASON = (
@@ -105,6 +122,23 @@ def credential_handoff(text):
     return None
 
 
+def leftover_item(text):
+    """Return the first item of a closing to-do list that the agent could still do, or None."""
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    headings = list(LEFTOVER_HEADING.finditer(prose))
+    if not headings:
+        return None
+    after = prose[headings[-1].end():]
+    paragraphs = [p for p in re.split(r"\n\s*\n", after.strip()) if p.strip()]
+    if len(paragraphs) > 3:
+        return None
+    for line in after.strip().splitlines():
+        item = LIST_ITEM.match(line)
+        if item and not NEEDS_HUMAN.search(item.group(1)):
+            return item.group(1).strip()
+    return None
+
+
 def main():
     try:
         event = json.load(sys.stdin)
@@ -116,6 +150,10 @@ def main():
     ask = credential_handoff(text)
     if ask:
         json.dump({"decision": "block", "reason": CREDENTIAL_REASON.format(ask=ask[:200])}, sys.stdout)
+        return 0
+    item = leftover_item(text)
+    if item:
+        json.dump({"decision": "block", "reason": LEFTOVER_REASON.format(item=item[:200])}, sys.stdout)
         return 0
     offer = closing_offer(text)
     if offer:
