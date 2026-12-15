@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.16.2
+
+### Patch Changes
+
+- 2ac1c60: The Stop hook now sends an agent back when its reply ends on a "Still to do", "Next steps" or "Suggested order" list with an item it could do itself. Items that deploy, publish, communicate outside the repository or need a credential may stay on the list.
+
 ## 0.16.1
 
 ### Patch Changes
