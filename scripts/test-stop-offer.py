@@ -20,6 +20,9 @@ BLOCK = [
     "The build is ready.\n\nTo finish, either:\n- **Allow the credential step:** allow it in Claude Code's permission settings and tell me.\n- **Deploy it yourself:** run the command below with any Cloudflare token that can deploy.\n\n```sh\nnpx wrangler pages deploy public\n```",
     "You can unblock it either way: add a Claude Code permission rule that allows 1Password access for this repo, or run it yourself.",
     "Paste the token into the private card and I'll deploy.",
+    "Checks pass.\n\n**Still to do:**\n- The HUD shows only the toast's title, not the fix.\n- Detection matches mise's exact wording.\n\nI noted both in the run state.",
+    "## Suggested order\n\n1. Publish the entry once you're happy.\n2. Build the widget.\n3. Add `run --global` for newer mise.\n\nYour installed mise is older.\n\nI updated the run state.",
+    "Merged.\n\nNext steps:\n- Add the missing integration test.",
 ]
 
 ALLOW = [
@@ -30,6 +33,9 @@ ALLOW = [
     "Done.\n\n```sh\nshould i run this?\n```",
     "Revoke the old user token under My Profile, API Tokens. Nothing else is left.",
     "Should I keep going? This is an earlier paragraph.\n\nAll checks pass and it is merged.",
+    "Merged and verified.\n\n**Still to do:**\n- Publish to the Store once you approve.\n- Release v2 to production.",
+    "## Next steps\n\n- Add tests.\n\nFirst paragraph.\n\nSecond.\n\nThird.\n\nFourth: all of it is done now.",
+    "Done.\n\n```md\n## Still to do\n- write docs\n```",
 ]
 
 
