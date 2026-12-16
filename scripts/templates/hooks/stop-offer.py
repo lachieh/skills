@@ -14,7 +14,8 @@ import sys
 OFFER = re.compile(
     r"\b(say the word|want me to|do you want me to|should i|shall i|would you like me to|"
     r"if you(?:'d| would)? like,? i(?:'ll| can| will)|let me know if you(?:'d| would)? (?:like|want)|"
-    r"tell me (?:when|if) you want|i can also\b[^.?!]*\bif you)",
+    r"tell me (?:when|if) you want|i can also\b[^.?!]*\bif you|"
+    r"(?:if|once|when) you(?:'re)? (?:approve|agree|okay|ok|happy)\b[^.?!]*\bi(?:'ll| can| will)\b)",
     re.IGNORECASE,
 )
 
@@ -22,7 +23,7 @@ OFFER = re.compile(
 NEEDS_HUMAN = re.compile(
     r"\b(deploy|release|production|prod\b|publish|send|email|post\b|tweet|reply to|"
     r"force[- ]push|drop\b|wipe|credential|password|token|secret|sign[- ]?in|log[- ]?in|"
-    r"pay|purchase|buy|billing|approve)",
+    r"pay|purchase|buy|billing|approve (?:the |this |that )?(?:pr|pull request|payment|charge))",
     re.IGNORECASE,
 )
 

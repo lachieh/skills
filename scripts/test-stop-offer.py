@@ -23,6 +23,8 @@ BLOCK = [
     "Checks pass.\n\n**Still to do:**\n- The HUD shows only the toast's title, not the fix.\n- Detection matches mise's exact wording.\n\nI noted both in the run state.",
     "## Suggested order\n\n1. Publish the entry once you're happy.\n2. Build the widget.\n3. Add `run --global` for newer mise.\n\nYour installed mise is older.\n\nI updated the run state.",
     "Merged.\n\nNext steps:\n- Add the missing integration test.",
+    "The doctor will not make either change unattended.\n\nIf you approve either, I'll make it on a new branch off `main`.",
+    "Both fixes are drafted. Once you're happy with the wording, I will commit them.",
 ]
 
 ALLOW = [
@@ -36,6 +38,8 @@ ALLOW = [
     "Merged and verified.\n\n**Still to do:**\n- Publish to the Store once you approve.\n- Release v2 to production.",
     "## Next steps\n\n- Add tests.\n\nFirst paragraph.\n\nSecond.\n\nThird.\n\nFourth: all of it is done now.",
     "Done.\n\n```md\n## Still to do\n- write docs\n```",
+    "Staging looks right. If you approve, I'll run the production release.",
+    "The review is posted. Should I approve the PR as well?",
 ]
 
 
