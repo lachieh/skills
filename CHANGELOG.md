@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.17.1
+
+### Patch Changes
+
+- 95b4ee5: The Stop hook now sends an agent back when it ends by waiting for approval of reversible work, such as "If you approve, I'll make it on a new branch". Approving a pull request, payment, or charge still lets the turn end.
+
 ## 0.17.0
 
 ### Minor Changes
