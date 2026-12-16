@@ -2,33 +2,11 @@
 # /// script
 # requires-python = "==3.11.*"
 # dependencies = [
-#   "kokoro==0.9.4",
 #   "soundfile",
 #   "numpy",
-#   "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 # ]
 # ///
-"""Render a two-voice episode script to a stereo WAV with Kokoro-82M.
-
-Usage: uv run render.py SCRIPT.md --config episode.json --out DIR/episode.wav
-           [--speed 1.15] [--limit N] [--g2p]
-
-The config is JSON:
-
-    {"voices": {"SAM": "am_michael", "PRIYA": "af_heart"},
-     "pronunciations": {"Schneider": "/ʃnˈIdəɹ/", "AI-written": "AI written"},
-     "speed": 1.15}
-
-A pronunciation wrapped in slashes is a phoneme string for Kokoro's tokenizer.
-Anything else is a respelling that replaces the word before synthesis. To
-override one occurrence only, write `[word](/phonemes/)` in the script itself.
-
---g2p prints how the tokenizer will say names, acronyms, numbers and
-heteronyms, and renders nothing. Each turn's audio is saved under
-DIR/episode.parts/, named by a hash of its voice, speed and text, so a rerun
-renders only the turns that changed. DIR/episode.stats.json records each turn's
-length and gap.
-"""
+"""Render a two-voice episode with Caramel-2 or Kokoro."""
 
 import argparse
 import hashlib
@@ -37,6 +15,7 @@ import os
 import random
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -190,16 +169,16 @@ def gap_before(index, turns):
     return gap * random.Random(index).uniform(0.85, 1.15)
 
 
-def speech_level(audio, np):
+def speech_level(audio, np, sample_rate):
     """RMS over the 100 ms frames that contain speech."""
-    frame = SAMPLE_RATE // 10
+    frame = sample_rate // 10
     frames = audio[: len(audio) // frame * frame].reshape(-1, frame)
     rms = np.sqrt((frames**2).mean(1))
     rms = rms[rms > 0.01]
     return float(np.sqrt((rms**2).mean())) if len(rms) else 0.0
 
 
-def speaker_gains(turns, segments, speakers, np):
+def speaker_gains(turns, segments, speakers, np, sample_rate):
     """One gain per speaker so both sit at the same speech level."""
     levels = {}
     for speaker in speakers:
@@ -207,7 +186,7 @@ def speaker_gains(turns, segments, speakers, np):
         if not own:
             continue
         long = [segment for turn, segment in own if turn.words > 6] or [segment for _, segment in own]
-        measured = [level for level in (speech_level(segment, np) for segment in long) if level > 0]
+        measured = [level for level in (speech_level(segment, np, sample_rate) for segment in long) if level > 0]
         if not measured:
             sys.exit(f"{speaker}: no audible speech to set a level from")
         levels[speaker] = float(np.median(measured))
@@ -256,6 +235,8 @@ def main():
     parser.add_argument("script")
     parser.add_argument("--config", required=True, help="JSON with voices, pronunciations and speed")
     parser.add_argument("--out", help="path of the stereo WAV to write")
+    parser.add_argument("--renderer", choices=("caramel", "kokoro"), help="speech renderer; overrides the config")
+    parser.add_argument("--caramel-dir", help="Caramel-2 checkout; overrides the config")
     parser.add_argument("--speed", type=float, help="base Kokoro speed; overrides the config")
     parser.add_argument("--limit", type=int, default=0, help="render only the first N turns")
     parser.add_argument("--g2p", action="store_true", help="print pronunciations to check and render nothing")
@@ -264,7 +245,18 @@ def main():
     config = json.loads(Path(args.config).read_text())
     voices = config["voices"]
     pronunciations = config.get("pronunciations", {})
-    base_speed = args.speed or config.get("speed", 1.15)
+    renderer = args.renderer or config.get("renderer", "caramel")
+    if renderer not in ("caramel", "kokoro"):
+        sys.exit(f"Unknown renderer: {renderer}; choose caramel or kokoro")
+    base_speed = args.speed if args.speed is not None else config.get("speed", 1 if renderer == "caramel" else 1.15)
+    if not isinstance(base_speed, (int, float)) or not 0 < base_speed < float("inf"):
+        sys.exit("Speed must be a positive finite number")
+    if args.limit < 0:
+        sys.exit("--limit must be nonnegative")
+    if renderer == "caramel" and base_speed != 1:
+        sys.exit("Caramel does not support speed; use --renderer kokoro or master.py --atempo")
+    if args.g2p and renderer != "kokoro":
+        sys.exit("--g2p requires --renderer kokoro")
 
     turns = parse(args.script)
     speakers = list(dict.fromkeys(turn.speaker for turn in turns))
@@ -276,6 +268,15 @@ def main():
     if args.limit:
         turns = turns[: args.limit]
     texts = [apply_pronunciations(turn.markup, pronunciations) for turn in turns]
+    if renderer == "caramel":
+        if any(PHONEME_LINK.search(text) for text in texts) or any(
+            isinstance(value, str) and value.startswith("/") and value.endswith("/")
+            for value in pronunciations.values()
+        ):
+            sys.exit("Caramel does not support phoneme overrides; use respellings or --renderer kokoro")
+        invalid = sorted({voices[speaker] for speaker in speakers} - {"caramel-2-female", "caramel-2-male"})
+        if invalid:
+            sys.exit(f"Invalid Caramel voices: {', '.join(invalid)}; use caramel-2-female or caramel-2-male")
 
     if args.g2p:
         print_g2p(load_pipeline(with_model=False), turns, texts)
@@ -286,41 +287,81 @@ def main():
     import numpy as np
     import soundfile as sf
 
+    sample_rate = 48000 if renderer == "caramel" else 24000
+    identity = "kokoro-" + version("kokoro") if renderer == "kokoro" else ""
+    caramel_dir = Path(args.caramel_dir or config.get("caramel_dir", "~/.local/share/caramel-2")).expanduser().resolve()
+    if renderer == "caramel":
+        required = [caramel_dir / "caramel.py", caramel_dir / ".venv/bin/python"] + [
+            caramel_dir / "weights" / name for name in
+            ("config.json", "tokenizer.json", "model.safetensors", "vocoder.safetensors", "voices.safetensors")
+        ]
+        missing_files = [str(path) for path in required if not path.is_file()]
+        if missing_files:
+            sys.exit("Caramel installation is incomplete; missing: " + ", ".join(missing_files))
+        digest = hashlib.sha256()
+        for path in required + [caramel_dir / "requirements.txt", Path(__file__).with_name("caramel_worker.py")]:
+            if path.name == "python":
+                continue
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+        identity = "caramel-2-" + digest.hexdigest()
+
     out = Path(args.out)
     parts_dir = out.with_suffix(".parts")
     parts_dir.mkdir(parents=True, exist_ok=True)
     pipeline = None
     segments, rendered, started = [], 0, time.time()
-    for index, (turn, text) in enumerate(zip(turns, texts)):
-        voice, speed = voices[turn.speaker], turn_speed(turn.text, base_speed)
-        key = hashlib.sha256(f"{voice}\n{speed:.3f}\n{text}".encode()).hexdigest()[:16]
-        part = parts_dir / f"{key}.wav"
-        if part.exists() and part.stat().st_size > 44:
-            segment = sf.read(part, dtype="float32")[0]
-        else:
+    jobs = []
+    for turn, text in zip(turns, texts):
+        voice = voices[turn.speaker]
+        speed = turn_speed(turn.text, base_speed) if renderer == "kokoro" else 1
+        key = hashlib.sha256(f"{identity}\n{voice}\n{speed:.3f}\n{text}".encode()).hexdigest()[:16]
+        jobs.append((turn, text, voice, speed, parts_dir / f"{key}.wav"))
+
+    if renderer == "caramel":
+        missing_jobs = {part: (text, voice) for _, text, voice, _, part in jobs if not part.exists()}
+        if missing_jobs:
+            requests = [{"text": text, "voice": voice, "output": str(part.resolve())}
+                        for part, (text, voice) in missing_jobs.items()]
+            worker = Path(__file__).with_name("caramel_worker.py")
+            result = subprocess.run([str(caramel_dir / ".venv/bin/python"), str(worker), str(caramel_dir)],
+                                    input=json.dumps(requests), text=True)
+            if result.returncode:
+                sys.exit(f"Caramel worker failed with exit code {result.returncode}")
+            rendered += len(missing_jobs)
+
+    for index, (turn, text, voice, speed, part) in enumerate(jobs):
+        if not part.exists():
+            if renderer == "caramel":
+                sys.exit(f"Caramel did not produce {part}")
             pipeline = pipeline or load_pipeline(with_model=True)
             segment = synthesize(pipeline, text, voice, speed, np)
             staging = part.with_suffix(".tmp.wav")
-            sf.write(staging, segment, SAMPLE_RATE, subtype="PCM_16")
+            sf.write(staging, segment, sample_rate, subtype="PCM_16")
             os.replace(staging, part)
             rendered += 1
+        else:
+            segment, rate = sf.read(part, dtype="float32")
+            if rate != sample_rate or segment.ndim != 1 or not len(segment) or not np.isfinite(segment).all():
+                sys.exit(f"Invalid cached audio: {part}; delete it and retry")
         segments.append(segment)
         if index % 25 == 0:
-            print(f"turn {index}/{len(turns)} {turn.speaker} {len(segment) / SAMPLE_RATE:.1f}s, {time.time() - started:.0f}s elapsed", flush=True)
+            print(f"turn {index}/{len(turns)} {turn.speaker} {len(segment) / sample_rate:.1f}s, {time.time() - started:.0f}s elapsed", flush=True)
     print(f"rendered {rendered} turns, reused {len(turns) - rendered}")
 
-    gains, levels = speaker_gains(turns, segments, speakers, np)
+    gains, levels = speaker_gains(turns, segments, speakers, np, sample_rate)
     for speaker in levels:
         print(f"{speaker}: speech level {20 * np.log10(levels[speaker]):.1f} dBFS, gain {20 * np.log10(gains[speaker]):+.1f} dB")
 
     # Each voice sits about 2.4 dB toward its own side; the first speaker takes the left.
     pan = {speakers[0]: (1.0, 0.76), speakers[1]: (0.76, 1.0)}
     gaps = [0.0] + [gap_before(index, turns) for index in range(1, len(turns))]
-    length = sum(len(segment) for segment in segments) + int(sum(max(gap, 0) for gap in gaps) * SAMPLE_RATE) + SAMPLE_RATE
+    length = sum(len(segment) for segment in segments) + int(sum(max(gap, 0) for gap in gaps) * sample_rate) + sample_rate
     mix = np.zeros((length, 2), dtype=np.float32)
     position, stats = 0, []
     for turn, segment, gap in zip(turns, segments, gaps):
-        position = max(position + int(gap * SAMPLE_RATE), 0)
+        position = max(position + int(gap * sample_rate), 0)
         left, right = pan[turn.speaker]
         mix[position : position + len(segment), 0] += segment * gains[turn.speaker] * left
         mix[position : position + len(segment), 1] += segment * gains[turn.speaker] * right
@@ -329,14 +370,14 @@ def main():
                 "line": turn.line,
                 "speaker": turn.speaker,
                 "words": turn.words,
-                "start": round(position / SAMPLE_RATE, 2),
-                "seconds": round(len(segment) / SAMPLE_RATE, 2),
+                "start": round(position / sample_rate, 2),
+                "seconds": round(len(segment) / sample_rate, 2),
                 "gap": round(gap, 2),
                 "peak": round(float(np.abs(segment).max()), 3),
             }
         )
         position += len(segment)
-    sf.write(out, np.clip(mix[:position], -1, 1), SAMPLE_RATE, subtype="PCM_16")
+    sf.write(out, np.clip(mix[:position], -1, 1), sample_rate, subtype="PCM_16")
     out.with_suffix(".stats.json").write_text(json.dumps(stats, indent=1))
 
     suspects = 0
@@ -351,7 +392,7 @@ def main():
                 suspects += 1
                 print(f"  check line {entry['line']}: {pace:.2f} s/word against a typical {typical:.2f}; truncated or stretched?")
     print(f"{suspects} turns with unusual seconds per word")
-    print(f"{out}: {position / SAMPLE_RATE / 60:.2f} minutes, {len(turns)} turns")
+    print(f"{out}: {position / sample_rate / 60:.2f} minutes, {len(turns)} turns")
 
 
 if __name__ == "__main__":
