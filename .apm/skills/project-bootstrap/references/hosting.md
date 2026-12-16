@@ -198,8 +198,9 @@ have to be clicked through for each environment:
 - `staging`: deployment branch policy `main` only.
 - `production`: deployment tag policy `<scope>/server@*` only. Required
   reviewers are not available for a private repository on the free plan. The
-  gate is the tag policy plus the rule that each run of the Release workflow
-  needs the human's explicit instruction. Say so in the final account.
+  gate is the tag policy plus the workflows' own checks: Release and CD
+  refuse a commit without green main CI and a successful staging deploy, and
+  production only retags the image staging ran. Say so in the final account.
 - Variables on each: `APP_URL`, `COOLIFY_URL` (`<coolify-url>`), and
   `COOLIFY_APP_UUID`.
 - Secret on each: `OP_SERVICE_ACCOUNT_TOKEN`, piped from `fnox get` into
@@ -222,5 +223,14 @@ The staging environment accepts only `main`.
 
 Complete when `https://staging.<domain>/` and `/healthz` answer 200, the
 deploy job passed (with Auth, its issuer and origin checks too), and the container log shows
-Litestream replicating. Production is created and wired but not deployed: the
-first production release waits for the human's instruction.
+Litestream replicating.
+
+## 8. First production release
+
+Run Release on `main` once staging serves, watch CD to the end, and verify
+production the same way: `https://<domain>/` and `/healthz` answer 200, the
+deploy job's checks passed, and Litestream replicates to the `production`
+path. When Release refuses the commit, the message names the missing receipt;
+fix that (usually a staging dispatch on `main`) rather than work around it.
+
+Complete when production serves the image digest staging ran.

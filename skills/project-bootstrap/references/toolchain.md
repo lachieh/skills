@@ -354,6 +354,23 @@ hooks {
         fix = false
         steps = linters
     }
+    ["pre-push"] {
+        fix = false
+        steps {
+            ["affected-types"] {
+                glob = List("**/*.ts", "**/*.tsx", "**/package.json", "**/tsconfig*.json", "nub.lock")
+                check = "nub exec turbo run typecheck --affected"
+            }
+            ["script-tests"] {
+                glob = List("scripts/**", ".github/scripts/**")
+                check = "nub run test:scripts"
+            }
+            ["workflows"] {
+                glob = List(".github/workflows/**", ".github/actions/**")
+                check = "nub run lint --filter=@repo/github"
+            }
+        }
+    }
     ["fix"] {
         fix = true
         steps = linters
@@ -375,6 +392,12 @@ shares, so a `prepare` script lets any agent's `nub install` rewrite the hook
 for all worktrees. A hook registered as a bare `hk` fails every commit with
 `hk: command not found` in shells without hk on their path. `--mise` runs the hook through `mise x`, so it works
 in shells that never activated mise.
+
+The `pre-push` hook catches what would fail CI before the branch leaves the
+machine: a type error in an affected workspace, a broken repository script,
+or an invalid workflow. It runs only the steps whose files changed, so a
+warm push takes seconds. CI still runs everything; the hook only moves the
+common failures earlier.
 
 The pre-commit hook is check-only and sets no `stash`. A fixing hook stashes
 the working tree while it runs, which hides and can lose the uncommitted work

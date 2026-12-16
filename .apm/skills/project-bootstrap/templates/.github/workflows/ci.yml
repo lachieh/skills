@@ -11,6 +11,7 @@ on:
     # it needs no runner, but it joins this pull request's concurrency group and
     # so cancels any CI still queued or running for that pull request.
     types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,7 +20,7 @@ concurrency:
   # A pull request's group is keyed by its number, not `github.ref`: for a
   # merged pull request's `closed` event, `github.ref` is the base branch, so a
   # ref-keyed group would cancel the push run that main's merge starts.
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 # Every job starts on an empty runner, so the workflow is shaped to spend as few
@@ -45,6 +46,7 @@ jobs:
       # documentation; every other run, including every push to main, is
       # 'true'.
       code: ${{ steps.paths.outputs.code || 'true' }}
+      docker: ${{ steps.paths.outputs.docker || 'true' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -58,21 +60,31 @@ jobs:
       # is content the server reads, so it counts as code.
       - name: Classify changed paths
         id: paths
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name != 'workflow_dispatch' }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "docker=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # --no-renames lists both sides of a move, so moving code into docs/
           # still counts as a code change.
           files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
           code=false
+          docker=false
           while IFS= read -r file; do
             case "$file" in
               '') ;;
+              Dockerfile | .dockerignore | deploy/* | package.json | */package.json | nub.lock | nub.jsonc | .github/scripts/smoke-image.sh | .github/workflows/cd.yml | .github/workflows/ci.yml)
+                code=true
+                docker=true
+                ;;
               data/*) code=true ;;
               docs/* | plans/* | .agents/* | .github/ISSUE_TEMPLATE/* | .github/PULL_REQUEST_TEMPLATE* | *.md) ;;
               *) code=true ;;
             esac
           done <<< "$files"
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docker=$docker" >> "$GITHUB_OUTPUT"
           echo "Changed paths need code checks: $code"
 
       - uses: ./.github/actions/setup
@@ -164,7 +176,7 @@ jobs:
   docker:
     name: Docker image
     needs: static
-    if: ${{ needs.static.outputs.code == 'true' }}
+    if: ${{ needs.static.outputs.docker == 'true' }}
     runs-on: <runner>
     env:
       # Keep registry credentials out of the macOS keychain on self-hosted
@@ -182,9 +194,6 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # CD builds and smoke tests the same image after merge; building it here
-      # catches a Dockerfile that omits a runtime workspace package before it
-      # reaches main.
       - name: Build image
         uses: docker/build-push-action@v7
         with:
@@ -211,9 +220,6 @@ jobs:
       - docker
     runs-on: <runner>
     steps:
-      # E2E and the Docker image may be skipped only because the static job
-      # succeeded and classified the change as documentation. A skip caused by
-      # a failed or cancelled static job fails here.
       - name: Fail when any required check did not pass
         if: >-
           ${{
@@ -221,8 +227,8 @@ jobs:
             contains(needs.*.result, 'cancelled') ||
             needs.static.result != 'success' ||
             needs.test.result != 'success' ||
-            (needs.static.outputs.code != 'false' &&
-              (needs.e2e.result != 'success' || needs.docker.result != 'success'))
+            (needs.static.outputs.code != 'false' && needs.e2e.result != 'success') ||
+            (needs.static.outputs.docker != 'false' && needs.docker.result != 'success')
           }}
         run: exit 1
 

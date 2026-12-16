@@ -32,6 +32,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Detect server changes
     runs-on: <runner>
     outputs:
@@ -61,6 +62,7 @@ jobs:
               ':(exclude,glob)**/*.md' ':(exclude)docs' ':(exclude).agents' \
               ':(exclude).github/workflows' ':(exclude).github/actions' \
               ':(exclude).github/dependabot.yml' ':(exclude).github/scripts/next-release-tag.sh' \
+              ':(exclude).github/scripts/release-image.sh' ':(exclude).github/scripts/promote-image.sh' \
               ':(exclude)apps/e2e' ':(exclude)packages/cli' ':(exclude)packages/oxlint-plugin' \
               ':(exclude)scripts' ':(exclude)hk.pkl' ':(exclude).actionlint.yaml' \
               ':(exclude)oxfmt.config.ts' ':(exclude)oxlint.config.ts' ':(exclude)vitest.config.ts' \
@@ -79,11 +81,12 @@ jobs:
     needs:
       - changes
     if: |
-      always() && (
+      !cancelled() && github.ref == 'refs/heads/main' && (
         (needs.changes.result == 'success' && needs.changes.outputs.server == 'true') ||
-        startsWith(github.ref, 'refs/tags/<scope>/server@') ||
-        github.event_name == 'workflow_dispatch'
+        (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
       )
+    outputs:
+      digest: ${{ steps.registry.outputs.digest }}
     runs-on: <runner>
     permissions:
       contents: read
@@ -113,16 +116,14 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=nightly,enable=${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging') }}
+            type=raw,value=nightly
             type=sha,prefix=sha-,format=long
-            type=match,pattern=<scope>/server@(.*),group=1,enable=${{ startsWith(github.ref, 'refs/tags/<scope>/server@') }}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/<scope>/server@') || (github.event_name == 'workflow_dispatch' && inputs.environment == 'production') }}
 
       - uses: docker/setup-buildx-action@v4
 
-      # Build into the local daemon, smoke test that exact image, and only then
-      # push it. Pushing first would publish a crashing image as `nightly`,
-      # which the staging environment pulls on its next rollout.
+      # mode=max spent 22 minutes exporting intermediate dependency layers to
+      # the GHA cache on a runner with network storage, against one minute for
+      # the build itself.
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -131,7 +132,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=min,ignore-error=true
 
       - name: Smoke test built image
         env:
@@ -147,15 +148,22 @@ jobs:
             docker push "$tag"
           done <<< "$TAGS"
 
+      - name: Record the pushed manifest digest
+        id: registry
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+        run: |
+          IMAGE=$(tr '[:upper:]' '[:lower:]' <<< "$IMAGE")
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
   deploy-staging:
-    name: Deploy staging
-    needs:
-      - publish-image
-    if: |
-      needs.publish-image.result == 'success' && (
-        github.ref == 'refs/heads/main' ||
-        (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
-      )
+    # release-image.sh reads the digest from this job name, through the
+    # staging deployment's log URL. Keep the format.
+    name: Deploy staging (${{ needs.publish-image.outputs.digest }})
+    needs: publish-image
+    if: ${{ !cancelled() && needs.publish-image.result == 'success' }}
     runs-on: <runner>
     environment:
       name: staging
@@ -187,13 +195,14 @@ jobs:
 
   deploy-production:
     name: Deploy production
-    needs:
-      - publish-image
     if: |
-      needs.publish-image.result == 'success' && (
-        startsWith(github.ref, 'refs/tags/<scope>/server@') ||
-        (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
-      )
+      startsWith(github.ref, 'refs/tags/<scope>/server@') &&
+      (github.event_name == 'push' || inputs.environment == 'production')
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+      packages: write
     runs-on: <runner>
     environment:
       name: production
@@ -206,6 +215,27 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: 'false'
+      - name: Require passing CI and a verified staging deployment
+        id: staged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(bash .github/scripts/release-image.sh)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Use inline docker credentials (headless runner)
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          printf '{"auths":{}}' > "$DOCKER_CONFIG/config.json"
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote the staged image
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          STAGED_DIGEST: ${{ steps.staged.outputs.digest }}
+        run: bash .github/scripts/promote-image.sh
       - name: Load the Coolify deploy token from 1Password
         uses: 1password/load-secrets-action@v5
         with:
@@ -218,10 +248,11 @@ jobs:
         env:
           DEPLOY_ENVIRONMENT: production
           APP_URL: ${{ vars.APP_URL }}
-          IMAGE_TAG: sha-${{ github.sha }}
           COOLIFY_URL: ${{ vars.COOLIFY_URL }}
           COOLIFY_APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
-        run: bash .github/scripts/deploy.sh
+        # The version tag promote-image.sh just verified. A later staging
+        # dispatch of the same commit can rebuild and re-push sha-<sha>.
+        run: IMAGE_TAG="${GITHUB_REF_NAME#<scope>/server@}" bash .github/scripts/deploy.sh
 
   # Rewrites the release's notes with communiqué, which reads the commits and
   # pull requests since the previous release tag (see communique.toml). The
@@ -231,7 +262,8 @@ jobs:
   # environment only to read the 1Password service account token.
   release-notes:
     name: Write release notes
-    if: startsWith(github.ref, 'refs/tags/<scope>/server@')
+    needs: deploy-production
+    if: startsWith(github.ref, 'refs/tags/<scope>/server@') && (github.event_name == 'push' || inputs.environment == 'production')
     runs-on: <runner>
     timeout-minutes: 20
     environment:

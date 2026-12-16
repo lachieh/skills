@@ -52,9 +52,14 @@ Which steps apply to an existing repository:
   keep-by-default.
 - **10, environments.** Applies. See the hosting rule below.
 - **11, repository documents.** Applies. Merge the `AGENTS.md` sections into
-  the existing file. Do not replace the file.
-- **12, proof and staging.** Applies, with the repository's own check, build,
-  and test commands.
+  the existing file. Do not replace the file. Write the deployment authority
+  section only with this skill's Release and promotion workflows in place;
+  keep the repository's own release rule otherwise.
+- **12, proof and staging.** Applies through hosting part 7, with the
+  repository's own check, build, and test commands. Hosting part 8, the
+  production release, applies only when the repository adopted this skill's
+  Release and promotion workflows; otherwise release through its own process
+  under its own rules.
 - **13, send back.** Applies.
 
 Rules for the verdicts:
