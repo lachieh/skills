@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.17.0
+
+### Minor Changes
+
+- cd526ce: Use Caramel-2 by default for local podcast rendering and retain Kokoro as an explicit fallback.
+
 ## 0.16.2
 
 ### Patch Changes
