@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Print the digest recorded by the successful staging job. Both Release
-# (before tagging) and CD (including retries from a tag) check these receipts.
 set -euo pipefail
 repo=${GITHUB_REPOSITORY:?}
 sha=${GITHUB_SHA:?}
@@ -14,9 +12,7 @@ ci=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?event=push&branch=main&he
 jq -e --arg sha "$sha" '.workflow_runs[0] | .head_sha == $sha and .status == "completed" and .conclusion == "success"' <<< "$ci" >/dev/null ||
   fail "The main CI build and tests must pass for $sha before release."
 
-# A rollback can record a deployment with the same Git SHA while running a
-# different image. Require the CD job and its exact registry digest as well.
-deployment=$(gh api "repos/$repo/deployments?environment=staging&per_page=1")
+deployment=$(gh api "repos/$repo/deployments?environment=staging&sha=$sha&per_page=1")
 id=$(jq -er --arg sha "$sha" '.[0] | select(.sha == $sha and .ref == "main") | .id' <<< "$deployment") ||
   fail "Stage main at $sha before releasing it."
 statuses=$(gh api "repos/$repo/deployments/$id/statuses")

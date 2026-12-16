@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Alias the exact staged manifest in GHCR without pulling or rebuilding layers.
 set -euo pipefail
-image=${IMAGE:?}
+image=$(tr '[:upper:]' '[:lower:]' <<< "${IMAGE:?}")
 digest=${STAGED_DIGEST:?}
 version=${GITHUB_REF_NAME#<scope>/server@}
 [[ $GITHUB_REF_NAME == <scope>/server@* && $version =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] ||

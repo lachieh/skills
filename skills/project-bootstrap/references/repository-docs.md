@@ -27,7 +27,9 @@ environment admits no other ref, so a production rollback or diagnosis is also
 dispatched from one. Release through the workflow rather than by creating
 `<scope>/server@*` tags by hand.
 
-Agents run Release on `main` without a separate permission request. Respect
+This file authorizes agents to run Release on `main` without a separate
+permission request; the workflows refuse any commit that has not passed main
+CI and staging. Respect
 the requested scope: a merge alone targets staging, and a production release
 happens when the task calls for production. Before releasing, check for a
 release already running or done for the commit and for pending migrations.

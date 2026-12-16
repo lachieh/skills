@@ -16,7 +16,7 @@ beforeEach(() => {
     `#!/bin/sh
 case "$2" in
   repos/org/repo/actions/workflows/ci.yml/runs\\?event=push\\&branch=main\\&head_sha=$GITHUB_SHA\\&per_page=1) echo "$CI_RESPONSE" ;;
-  repos/org/repo/deployments\\?environment=staging\\&per_page=1) echo "$DEPLOYMENT" ;;
+  repos/org/repo/deployments\\?environment=staging\\&sha=$GITHUB_SHA\\&per_page=1) echo "$DEPLOYMENT" ;;
   repos/org/repo/deployments/13/statuses) echo "$STATUSES" ;;
   repos/org/repo/actions/jobs/42) echo "$JOB" ;;
   *) exit 1 ;;
@@ -60,7 +60,7 @@ function run(script: string, overrides: Record<string, string> = {}) {
         { state: 'success', log_url: 'https://github.com/org/repo/actions/runs/7/job/42' },
       ]),
       JOB: JSON.stringify(job),
-      IMAGE: 'ghcr.io/org/repo',
+      IMAGE: 'ghcr.io/Org/Repo',
       STAGED_DIGEST: digest,
       REGISTRY_DIGEST: digest,
       LOG: join(bin, 'log'),
@@ -91,7 +91,8 @@ describe('release-image', () => {
       'wrong CI commit',
       { CI_RESPONSE: JSON.stringify({ workflow_runs: [{ ...ci, head_sha: 'other' }] }) },
     ],
-    ['stale staging', { DEPLOYMENT: JSON.stringify([{ id: 13, ref: 'main', sha: 'other' }]) }],
+    ['unstaged commit', { DEPLOYMENT: '[]' }],
+    ['staged from a tag', { DEPLOYMENT: JSON.stringify([{ id: 13, ref: 'v1', sha }]) }],
     ['failed deployment', { STATUSES: '[{"state":"failure"}]' }],
     ['rollback', { JOB: JSON.stringify({ ...job, workflow_name: 'Rollback' }) }],
     ['unrecorded digest', { JOB: JSON.stringify({ ...job, name: 'Deploy staging' }) }],

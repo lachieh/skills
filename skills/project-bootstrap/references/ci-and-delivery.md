@@ -142,16 +142,21 @@ On failure it prints `docker logs`.
   `release-image.sh` parses it.
 - `deploy-production` never builds. `.github/scripts/release-image.sh`
   requires a successful push CI run on `main` for the tagged commit and the
-  newest staging deployment to be that commit, successful, and made by a CD
-  job whose name carries the digest. A rollback records a deployment of the
+  newest staging deployment of that commit to be successful and made by a CD
+  job whose name carries the digest. It looks up deployments of that commit,
+  not the newest overall, so a merge that reaches staging while a release is
+  in flight cannot strand it. A rollback records a deployment of the
   same commit with a different image, so the job name, not the commit alone,
   decides. `.github/scripts/promote-image.sh` checks that `sha-<sha>` still
   has that digest, adds the version and `latest` tags with
   `docker buildx imagetools create --prefer-index=false` (a registry-side
-  copy, no pull), and checks both. Then `deploy.sh` rolls to `sha-<sha>`.
+  copy, no pull), and checks both. Then `deploy.sh` rolls production to the
+  version tag. A staging dispatch of the same commit rebuilds and re-pushes
+  `sha-<sha>`, so production never rolls to it. `release-notes` needs
+  `deploy-production`, so a failed deploy publishes no notes.
 - Image tags: `nightly` and `sha-<full sha>` from `publish-image`; the
-  version and `latest` from promotion. Deploys roll to `sha-<sha>`, never a
-  moving tag. `scripts/release-image.test.ts` covers both scripts with stubbed
+  version and `latest` from promotion. Staging rolls to `sha-<sha>` and
+  production to the version, never `nightly` or `latest`. `scripts/release-image.test.ts` covers both scripts with stubbed
   `gh` and `docker`: the passing case, missing, failed, unfinished, or
   wrong-commit CI, stale or failed staging, a rollback, a missing digest, a
   changed registry tag, and a branch dispatch.
@@ -163,6 +168,8 @@ On failure it prints `docker logs`.
   deploys only on a server tag or a production dispatch from one. A docs-only
   push skips staging, so release that commit only after a staging dispatch on
   `main`; `release-image.sh` refuses it otherwise.
+- CI's concurrency group keys a manual run by its run id. Keyed by ref, a
+  manual run on `main` would cancel the push run that Release requires.
 
 ### Deploy script
 
@@ -195,7 +202,8 @@ and the GitHub environment: `DEPLOY_ENVIRONMENT`, `APP_URL`, `IMAGE_TAG`,
 ### Rollback and Diagnose
 
 - `rollback.yml` (dispatch: environment, image tag) confirms the tag exists in
-  GHCR, then runs `deploy.sh` with it. No rebuild.
+  GHCR, then runs `deploy.sh` with it. No rebuild. Roll production back to a
+  version tag, not a `sha-` tag.
 - `diagnose.yml` (dispatch: environment, line count) prints the Coolify app's
   status and image, its recent deployments, the public endpoints' status
   codes, and the container's recent logs, so an operator needs no Coolify

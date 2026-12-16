@@ -11,7 +11,6 @@ on:
     # it needs no runner, but it joins this pull request's concurrency group and
     # so cancels any CI still queued or running for that pull request.
     types: [opened, synchronize, reopened, closed]
-  # A manual run builds and smoke-tests the Docker image as well.
   workflow_dispatch:
 
 permissions:
@@ -21,7 +20,7 @@ concurrency:
   # A pull request's group is keyed by its number, not `github.ref`: for a
   # merged pull request's `closed` event, `github.ref` is the base branch, so a
   # ref-keyed group would cancel the push run that main's merge starts.
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 # Every job starts on an empty runner, so the workflow is shaped to spend as few
@@ -33,9 +32,6 @@ concurrency:
 # - E2E and the Docker image wait for the static job. E2E then restores the
 #   server build from the cache, and a pull request that changes only
 #   documentation skips both jobs without claiming a runner.
-# - The Docker job runs only for packaging changes and manual runs. Staging CD
-#   builds and smoke-tests the image for every main commit, so building it here
-#   too would double the slowest job for ordinary changes.
 jobs:
   # Build and the static checks share one job: each job pays about two minutes
   # of toolchain and dependency setup, which costs
@@ -50,8 +46,6 @@ jobs:
       # documentation; every other run, including every push to main, is
       # 'true'.
       code: ${{ steps.paths.outputs.code || 'true' }}
-      # 'true' only for a pull request that changes packaging, and for a manual
-      # run.
       docker: ${{ steps.paths.outputs.docker || 'true' }}
     steps:
       - name: Check out repository
@@ -69,7 +63,6 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            # Main always runs every check. CD owns its only Docker build.
             echo "docker=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -201,9 +194,6 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # CD builds and smoke tests the image after merge; building it here for
-      # packaging changes catches a Dockerfile that omits a runtime workspace
-      # package before it reaches main.
       - name: Build image
         uses: docker/build-push-action@v7
         with:
@@ -230,9 +220,6 @@ jobs:
       - docker
     runs-on: <runner>
     steps:
-      # E2E and the Docker image may be skipped only because the static job
-      # succeeded and its path check opted out. A skip caused by a failed or
-      # cancelled static job fails here.
       - name: Fail when any required check did not pass
         if: >-
           ${{

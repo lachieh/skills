@@ -1,9 +1,6 @@
 name: Release
 
-# Releases the tested main commit to production once main CI passed and
-# staging deployed it. Each run is one production deploy; it builds nothing.
-#
-# It tags the current main commit <scope>/server@YYYY.MM.DD (UTC, then .2,
+# Tags the current main commit <scope>/server@YYYY.MM.DD (UTC, then .2,
 # .3 for further releases that day), creates the GitHub release, and starts CD
 # from the tag, which deploys production and writes the release notes. Tags
 # and events created with GITHUB_TOKEN start no workflow on their own, so CD
@@ -33,8 +30,10 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      # Fails before tagging when main CI or the staging deploy of this commit
-      # did not pass. CD checks the same receipts again from the tag.
+      - uses: ./.github/actions/setup
+        with:
+          install: 'false'
+
       - name: Require passing CI and a verified staging deployment
         env:
           GH_TOKEN: ${{ github.token }}
