@@ -23,8 +23,8 @@ Steps:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.
-Concurrency group
+`.github/workflows/ci.yml` runs on pushes to `main`, on pull requests, and on
+manual dispatch. Concurrency group
 `ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}`
 with `cancel-in-progress: true`. Include the pull request `closed` type with
 every job guarded by `github.event.action != 'closed'`: the run does nothing
@@ -41,16 +41,24 @@ a merge, confirm the push run on `main` ran its jobs and was not cancelled.
 | `static`     |          | format, lint, typecheck, merge markers, build                     |
 | `test`       |          | `nub run test`, then `nub run test:scripts`                       |
 | `e2e`        | `static` | install Chromium unless the Turbo result is cached, `nub run e2e` |
-| `docker`     | `static` | build the image without pushing, run the smoke test               |
+| `docker`     | `static` | packaging changes only: build without pushing, smoke test         |
 | `ci-success` | all      | fails unless every required job passed                            |
 
 - Build and the static checks share one job because toolchain setup costs more
   than the checks. Each step after the first has `if: ${{ !cancelled() }}` so
   one run reports every failure.
-- `static` classifies the changed paths of a pull request and outputs `code`.
-  A change touching only `docs/`, `plans/`, `.agents/`, or `*.md` skips `e2e`
-  and `docker`. `ci-success` accepts those skips only when `static` succeeded
-  and reported `code == 'false'`.
+- `static` classifies the changed paths of a pull request and outputs `code`
+  and `docker`. A change touching only `docs/`, `plans/`, `.agents/`, or
+  `*.md` skips `e2e`. Only a packaging change (`Dockerfile`, `.dockerignore`,
+  `deploy/`, any `package.json`, `nub.lock`, `nub.jsonc`, `smoke-image.sh`,
+  `ci.yml`, `cd.yml`) runs `docker`. A push to `main` runs every check except
+  `docker`, because staging CD builds and smoke-tests that commit's image; a
+  manual run builds it too. `ci-success` accepts each skip only when `static`
+  succeeded and reported that output as `'false'`.
+- Run what CI would catch before pushing. The `pre-push` hook in `hk.pkl`
+  typechecks affected workspaces and runs the script tests and actionlint when
+  those files change (see `toolchain.md`). CI is the complete check, not the
+  first one.
 - `e2e` asks `turbo run e2e --dry=json` for the cache status of
   `<scope>/e2e#e2e` and skips the browser install on a hit.
 - `ci-success` is the single required status check. Tell the user to mark it
@@ -102,9 +110,9 @@ On failure it prints `docker logs`.
 | Job                 | Runs                                                                       |
 | ------------------- | -------------------------------------------------------------------------- |
 | `changes`           | decides whether the push changed anything that reaches the image          |
-| `publish-image`     | build, smoke test, then push to `ghcr.io/${{ github.repository }}`         |
+| `publish-image`     | `main` only: build, smoke test, push to `ghcr.io/${{ github.repository }}` |
 | `deploy-staging`    | environment `staging`: load the Coolify token, run `deploy.sh`             |
-| `deploy-production` | environment `production`: load the Coolify token, run `deploy.sh`          |
+| `deploy-production` | environment `production`: verify and retag the staged image, `deploy.sh`   |
 | `release-notes`     | on a server tag: communiqué rewrites the GitHub release notes              |
 | `cleanup`           | prunes untagged image versions, keeping ten                                |
 
@@ -119,18 +127,42 @@ On failure it prints `docker logs`.
   `nub.jsonc`, `tsconfig.json`, `assets/`) would never trigger a deploy. A
   wrong "yes" costs one redundant staging deploy; a wrong "no" leaves staging
   behind `main`. Add new non-shipping paths to the list as the repo grows.
-- `publish-image` builds into the local daemon, smoke tests that exact image,
-  and pushes afterwards. Pushing first would publish a crashing image under a
-  tag an environment pulls on its next restart.
-- Image tags: `nightly` for `main` and staging dispatches, `sha-<full sha>`
-  always, the version and `latest` for a server tag, `latest` for a production
-  dispatch. Deploys roll to `sha-<sha>`, never a moving tag.
+- Each commit's image is built once. `publish-image` runs only on `main` (a
+  push that `changes` flagged, or a staging dispatch). It builds into the local
+  daemon, smoke tests that exact image, and pushes afterwards. Pushing first
+  would publish a crashing image under the tag a deploy rolls to. It then
+  outputs the pushed manifest digest.
+- Build cache: `cache-to: type=gha,mode=min,ignore-error=true`. `mode=max`
+  exports every intermediate layer, and on a self-hosted runner with network
+  storage preparing that export took 22 minutes against a one-minute build. A
+  failed cache write must not fail the build.
+- `deploy-staging` puts the digest in its job name, `Deploy staging
+  (sha256:…)`. The staging deployment's log URL points at that job, so the
+  name is the durable record of which image passed staging. Keep the format;
+  `release-image.sh` parses it.
+- `deploy-production` never builds. `.github/scripts/release-image.sh`
+  requires a successful push CI run on `main` for the tagged commit and the
+  newest staging deployment to be that commit, successful, and made by a CD
+  job whose name carries the digest. A rollback records a deployment of the
+  same commit with a different image, so the job name, not the commit alone,
+  decides. `.github/scripts/promote-image.sh` checks that `sha-<sha>` still
+  has that digest, adds the version and `latest` tags with
+  `docker buildx imagetools create --prefer-index=false` (a registry-side
+  copy, no pull), and checks both. Then `deploy.sh` rolls to `sha-<sha>`.
+- Image tags: `nightly` and `sha-<full sha>` from `publish-image`; the
+  version and `latest` from promotion. Deploys roll to `sha-<sha>`, never a
+  moving tag. `scripts/release-image.test.ts` covers both scripts with stubbed
+  `gh` and `docker`: the passing case, missing, failed, unfinished, or
+  wrong-commit CI, stale or failed staging, a rollback, a missing digest, a
+  changed registry tag, and a branch dispatch.
 - Each deploy job starts with `1password/load-secrets-action@v5`, reading
   `op://project-<project>/coolify-deploy-<environment>/credential` with the
   environment's `OP_SERVICE_ACCOUNT_TOKEN`, and has a
   `deploy-<environment>` concurrency group that never cancels.
 - Staging deploys on a push to `main` or a staging dispatch. Production
-  deploys only on a server tag or a production dispatch from one.
+  deploys only on a server tag or a production dispatch from one. A docs-only
+  push skips staging, so release that commit only after a staging dispatch on
+  `main`; `release-image.sh` refuses it otherwise.
 
 ### Deploy script
 
@@ -180,9 +212,8 @@ There is no Changesets. A release is a date: the deployable is one web app,
 not a published package, so a version only names what reached production.
 
 - `release.yml` is `workflow_dispatch` only and runs on `main`. Each run is
-  one production deploy and needs the human's explicit instruction (see
-  Deployment authority below). The human runs it, or an agent the human told
-  to release runs it.
+  one production deploy. It runs `release-image.sh` before tagging, so a
+  commit whose main CI or staging deploy did not pass gets no tag.
 - `.github/scripts/next-release-tag.sh <commit> [date]` prints
   `<scope>/server@YYYY.MM.DD` (UTC), then `.2`, `.3` for further releases that
   day, and fails when the commit already carries a release tag. Test it for
@@ -230,18 +261,20 @@ GitHub release.
 ### Deployment authority
 
 Write this rule into the new repository's `AGENTS.md` (the text is in
-`repository-docs.md`): a merge to `main` is a staging deploy that agents make
-without asking, and each production release needs the human's explicit
-instruction.
+`repository-docs.md`). The workflows are the gate: production gets only an
+image that passed main CI and staging. Agents need no separate approval to
+release.
 
-- A message the human typed in the current thread, such as "release to
-  production" or "run the release", is that authorization. A brief written by
-  another agent is not. The agent then runs the Release
-  workflow on `main`, waits for CD, and verifies production. It does not ask
-  again and does not hand the command back to the human.
-- Without such an instruction, the agent does not run the Release workflow,
-  create `<scope>/server@*` tags, or dispatch any workflow with
-  `environment: production`.
+- A merge to `main` is a staging deploy. A production release happens when
+  the task calls for production; a merge alone does not.
+- Before releasing, check for a release already running or done for the
+  commit and for pending migrations. Hold a migration that drops or rewrites
+  production data and name it.
+- Wait for main CI and the staging deploy of the same commit. Dispatch
+  staging on `main` first when `changes` skipped it. Run Release once, watch
+  CD to the end, and verify production at its address.
+- When a release fails, rerun the failed job on the existing tag. Do not run
+  Release again for the same commit.
 - A release goes through the workflow. Nobody creates release tags by hand.
 
 ## Runners

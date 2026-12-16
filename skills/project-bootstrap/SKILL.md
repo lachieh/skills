@@ -76,6 +76,7 @@ human should have to answer one message, not a series.
 | Backups          | Litestream to a per-project B2 bucket, both environments                 |
 | Deploy overlap   | A few seconds of old and new container overlap is acceptable (see hosting part 4) |
 | Releases         | Date tags from the Release workflow, communiqué notes through Copilot    |
+| Image pipeline   | One build per commit on `main`; production promotes the staged digest    |
 | `<runner>`       | `ubuntu-latest`                                                          |
 
 Modules:
@@ -116,8 +117,8 @@ them once with the plan and not one at a time:
 - the agent harness's permission rules for what the run does: API writes to
   Coolify, Cloudflare, and Backblaze, `gh` changes to repository settings,
   environments, and secrets, the connection to the human's browser, the
-  merge to `main`, and a run of the Release workflow when the human asks for
-  a production release;
+  merge to `main`, and the run of the Release workflow for the first
+  production release;
 - Chrome's Allow prompt, which appears when the agent connects to that
   browser on port 9222.
 
@@ -228,16 +229,17 @@ Complete when the independent run passed and its findings are fixed.
 ### 9. Wire CI and delivery
 
 Read [`references/ci-and-delivery.md`](references/ci-and-delivery.md). Copy
-`templates/.github/`, `templates/Dockerfile`, `templates/deploy/`, and
-`templates/communique.toml`, then trim the steps and `[module: …]` blocks of
+`templates/.github/`, `templates/Dockerfile`, `templates/deploy/`,
+`templates/scripts/release-image.test.ts`, and `templates/communique.toml`, then trim the steps and `[module: …]` blocks of
 unselected modules. Replace `<product-summary>` in `communique.toml` with two
 or three sentences on what the product does and who uses it.
 
 Complete when `nub run lint` passes actionlint, the image builds locally,
 `.github/scripts/smoke-image.sh <image>` passes against it including the
 in-container health probe, `next-release-tag.sh` gives the expected tags for a
-first release, a same-day second release, and an already-released commit, and
-a communiqué dry run against a local, unpushed tag produces notes.
+first release, a same-day second release, and an already-released commit,
+the copied `templates/scripts/release-image.test.ts` passes, `hk run pre-push` passes, and a
+communiqué dry run against a local, unpushed tag produces notes.
 
 ### 10. Stand up the environments
 
@@ -261,7 +263,7 @@ Read [`references/repository-docs.md`](references/repository-docs.md). Write
 
 Complete when every command either document names runs as written.
 
-### 12. Prove the bootstrap and deploy staging
+### 12. Prove the bootstrap and deploy
 
 Run from a fresh clone in a temporary directory:
 
@@ -279,7 +281,9 @@ placeholder was substituted.
 Then push `bootstrap` and open the pull request. Load `technical-writing`
 and `unslop` and apply them to its title and body. Squash-merge it when CI
 passes. Staging deploys need no approval. Do hosting part 7: the merge is the
-first real staging deploy, and it is not done until staging serves.
+first real staging deploy, and it is not done until staging serves. Then do
+hosting part 8: run Release on `main` and verify production. Release checks
+main CI and the staging deploy itself and promotes the image staging ran.
 
 ### 13. Send back what the run learned
 
@@ -306,14 +310,13 @@ nothing to add.
 
 A fresh clone installs, checks, builds, tests, and produces a container image
 that passes its smoke test. No placeholder remains in source. Staging serves
-`https://staging.<domain>` from the merged `main`, with backups replicating.
-Production is wired and undeployed.
+`https://staging.<domain>` from the merged `main`, and production serves
+`https://<domain>` from the same image digest, both with backups replicating.
 
 The final account lists the selected modules, the output of step 12, the
-staging deploy run, the step 13 list, and every item left for the human:
+staging deploy run, the release and production CD runs, the step 13 list,
+and every item left for the human:
 
-- the first production release, which waits for the human's instruction
-  (given one, the agent runs Release on `main` and verifies production);
 - `ci-success` as a required status check on `main`;
 - running the copied `bootstrap-fnox.sh` once on each other machine;
 - installing the git hooks once in each other clone;

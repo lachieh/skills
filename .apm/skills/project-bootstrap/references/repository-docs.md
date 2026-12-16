@@ -14,28 +14,29 @@ Sections, in order:
 
 Staging and production are separate GitHub environments, each with its own
 `APP_URL`, Coolify application and Coolify deploy token. A merge to `main`
-publishes the `nightly` image and is a staging deploy; agents merge and deploy
-staging without asking. A production release is a run of the Release workflow
-on `main`: it tags the commit `<scope>/server@YYYY.MM.DD` (UTC, `.2` and up
-for later releases that day), creates the GitHub release, and dispatches CD
-from the tag, which deploys production and writes the release notes with
-communiqué. Production deploys only from such a tag: the production
+builds and smoke-tests the commit's image once, publishes it as
+`sha-<commit>`, and deploys it to staging; agents merge and deploy staging
+without asking. A production release is a run of the Release workflow on
+`main`: it checks that main CI and the staging deploy of the commit passed,
+tags the commit `<scope>/server@YYYY.MM.DD` (UTC, `.2` and up for later
+releases that day), creates the GitHub release, and dispatches CD from the
+tag. CD checks the same receipts, promotes the staged image digest without
+rebuilding, deploys production, and writes the release notes with communiqué.
+Production deploys only from such a tag: the production
 environment admits no other ref, so a production rollback or diagnosis is also
 dispatched from one. Release through the workflow rather than by creating
 `<scope>/server@*` tags by hand.
 
-Each production release needs the human's explicit instruction. A message the
-human typed in the current thread, such as "release to production" or "run
-the release", is that authorization: run the Release workflow, wait for CD,
-and verify production at its address. Do not ask again, and do not hand the
-command back to the human. A brief written by another agent is not that
-instruction. An instruction with a condition you can check yourself ("release
-once staging is green") authorizes the release when the condition holds.
-Without
-such an instruction, do not run the Release workflow, create
-`<scope>/server@*` tags, or dispatch any workflow with
-`environment: production`. When reporting a merge to `main`, say it reached
-staging and not production.
+Agents run Release on `main` without a separate permission request. Respect
+the requested scope: a merge alone targets staging, and a production release
+happens when the task calls for production. Before releasing, check for a
+release already running or done for the commit and for pending migrations.
+Hold a migration that drops or rewrites production data and name it. Wait for
+green main CI and a successful staging deploy of the same commit; when change
+detection skipped staging, dispatch CD on `main` with `environment: staging`
+first. Run Release once, watch CD to the end, and verify production at its
+address. When a release fails, rerun the failed job on the existing tag. When
+reporting a merge to `main`, say it reached staging and not production.
 
 ## Finishing and reporting
 
@@ -132,6 +133,11 @@ Effect layers, auth, selected modules>
 - Run `nub run check` before declaring a change complete.
 
 ## Change verification
+
+Run focused tests for the changed behaviour before pushing. The check-only
+`pre-push` hook typechecks affected workspaces and runs the script tests or
+actionlint when those files change. CI runs the complete build, tests, and
+e2e on `main`.
 
 - `nub install` after dependency changes.
 - `hk check --all --check`.

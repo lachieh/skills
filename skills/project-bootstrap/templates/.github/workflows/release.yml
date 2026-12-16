@@ -1,7 +1,7 @@
 name: Release
 
-# Releases main to production. Each run is one production deploy. AGENTS.md
-# says who may start one.
+# Releases the tested main commit to production once main CI passed and
+# staging deployed it. Each run is one production deploy; it builds nothing.
 #
 # It tags the current main commit <scope>/server@YYYY.MM.DD (UTC, then .2,
 # .3 for further releases that day), creates the GitHub release, and starts CD
@@ -26,11 +26,19 @@ jobs:
     permissions:
       contents: write
       actions: write
+      deployments: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      # Fails before tagging when main CI or the staging deploy of this commit
+      # did not pass. CD checks the same receipts again from the tag.
+      - name: Require passing CI and a verified staging deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-image.sh
 
       - name: Choose the release tag
         id: tag
