@@ -77,8 +77,9 @@ Use the procedure that owns the work rather than restating it here.
   with `interview-questions`.
 - Turn source material into a two-voice script and locally rendered audio with
   `podcast`.
-- Put a delegated agent or long-running command in a Herdr tab with
-  `herdr-delegation` when the human asks for Herdr.
+- Put any command that may outlast the shell's time limit in a Herdr tab with
+  `herdr-delegation`, and a delegated agent there when the human asks for
+  Herdr.
 - Load `typescript-best-practices` before the first `.ts` or `.tsx` edit.
 - Maintain writing with `technical-writing` and `unslop`.
 - Write the posts, articles, and marketing copy Lachie publishes with

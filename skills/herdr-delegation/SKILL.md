@@ -1,14 +1,18 @@
 ---
 name: herdr-delegation
-description: Run a delegated agent or a long-running command in its own Herdr tab and coordinate with it until it reports a verified result. Use only when the human asks for Herdr or an invoked procedure calls for it.
+description: Run a delegated agent or a long-running command in its own Herdr tab and coordinate with it until it reports a verified result. Use for any command that may outlast the shell's time limit, such as a bulk copy, migration, or log sweep, and when the human asks for Herdr or an invoked procedure calls for it.
 ---
 
 # Herdr Delegation
 
-Use this when the human asks for Herdr, or a procedure they invoked calls for
-it: to hand a task to another agent, or to put a long-running command somewhere
-they can watch it. Do not reach for Herdr because a task looks parallel. Without
-that instruction, use ordinary background execution and subagents.
+Use this for any command that may outlast the shell's time limit, such as a
+bulk copy, a volume migration, or a sweep across hosts' logs. Start it in a
+Herdr tab and poll it there rather than running it inline and hitting the
+timeout. The human does not have to ask for Herdr first.
+
+Use it too when the human asks for Herdr, or a procedure they invoked calls for
+it, to hand a task to another agent. Do not reach for Herdr because a task
+looks parallel. Without that instruction, delegate agents as subagents.
 
 The `herdr` skill owns CLI syntax, pane targeting, and lifecycle state. Load it
 with `herdr --skill` and do not restate it here. This skill owns the decisions
@@ -21,7 +25,7 @@ it keeps a full-width terminal and a labelled tab the human can find later.
 Where that tab goes depends on whether the caller runs inside Herdr
 (`HERDR_ENV=1`). Being outside Herdr changes the placement, not the decision to
 use it: the `herdr` skill's instruction to stop outside a Herdr pane does not
-apply once Herdr has been asked for, because the CLI still reaches the running
+apply to this work, because the CLI still reaches the running
 server.
 
 - Inside Herdr, create the tab in the caller's workspace, then move it to sit
@@ -32,7 +36,8 @@ server.
   directory, and its root pane is the work's pane. Reuse a workspace you created
   earlier for this directory and task, found by label in `workspace list`,
   rather than creating a second one. If the server is not running, tell the
-  human; do not start one yourself.
+  human; do not start one yourself. For a long-running command the human did
+  not ask to put in Herdr, run it as a background shell command instead.
 
 Create the tab or workspace with the caller's working directory and without
 focus, so the human keeps their place and the work shares the same worktree.
