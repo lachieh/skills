@@ -29,9 +29,11 @@ when the task calls for production. Otherwise nothing else does:
    the repository has no deploy workflow, add one that reads its token from
    the project vault, land it, and deploy through it.
 2. Name the commit to release and list what it adds since the last release.
-   Release the default branch as it stood when the human asked, plus the work
-   they asked to ship with it. When other commits have landed since, show them
-   and ask before including them.
+   Release the default branch's latest commit, including what other threads
+   merged since the human asked, and list those commits in the report. Merged
+   work is releasable. When the human named work to ship with it that has not
+   merged yet, wait for it. Hold back only a change that drops or rewrites
+   production data, and name it.
 3. Confirm the default branch's own checks completed and passed on that commit.
    A cancelled run has not passed.
 4. When the repository has a staging environment, confirm it runs that commit
