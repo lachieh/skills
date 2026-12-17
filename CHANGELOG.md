@@ -1,5 +1,12 @@
 # lachie-skills
 
+## 0.18.1
+
+### Patch Changes
+
+- cfae1f3: Put commands that may outlast the shell's time limit in a Herdr tab without waiting to be asked. `herdr-delegation` used to apply only when the human asked for Herdr, so agents ran long copies and log sweeps inline and hit the timeout.
+- 8a6bc75: Release the default branch's latest commit, including work other threads merged after the request, and list those commits instead of asking before including them.
+
 ## 0.18.0
 
 ### Minor Changes
