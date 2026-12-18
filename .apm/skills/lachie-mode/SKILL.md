@@ -121,6 +121,10 @@ principles, verification contract, and return shape. Name each skill the
 delegate must load, and copy the quality gates into every brief that produces
 code or prose. Keep shared writes out of parallel work.
 
+When launching T3 threads in parallel, list the linked environments with
+`t3_environment_links` and spread the threads across all of them. Do not queue
+work behind a loaded environment while another one is idle.
+
 The boss reviews all consequential output. Read a delegate's diff before
 integrating it. Passing tests and a delegate's report do not replace the read.
 

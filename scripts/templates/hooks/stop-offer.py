@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Stop hook: keep working when a reply ends by offering reversible work, by
-leaving a to-do list of in-scope work, or by handing the human a credential
-step the agent has not tried itself.
+leaving a to-do list of in-scope work, by handing the human a credential
+step the agent has not tried itself, or by leaving finished work uncommitted
+until the human reviews it.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
 read the same `{"decision": "block", "reason": ...}` answer from stdout.
@@ -35,6 +36,16 @@ CREDENTIAL_HANDOFF = re.compile(
     re.IGNORECASE,
 )
 
+# A reply that leaves finished work uncommitted, or holds the commit for the human's review.
+UNCOMMITTED = re.compile(
+    r"\b(?:nothing (?:has been|is|was) (?:yet )?committed|"
+    r"(?:changes?|work|edits?|fix(?:es)?|it|everything|they|these|this)\b[^.?!]{0,40}?\b"
+    r"(?:remains?|are|is|stays?|left)\s+(?:\w+\s+){0,2}uncommitted|"
+    r"wait for your (?:feedback|review|go[- ]ahead|approval|ok|okay|sign[- ]?off)\b[^.?!]*\bbefore "
+    r"(?:committing|pushing|opening|merging))",
+    re.IGNORECASE,
+)
+
 # A heading that introduces work the agent left undone.
 LEFTOVER_HEADING = re.compile(
     r"^\s*(?:#+\s*|\*\*)?(?:still to do|left to do|to ?do|next steps?|open items?|remaining(?: work| items)?|"
@@ -57,6 +68,14 @@ CREDENTIAL_REASON = (
     "(`fnox exec -- op item list --vault <vault>`), and search `atuin threads` for where an "
     "earlier thread used this credential. Use what you find and finish the work. Only if both "
     "fail, name the one thing you cannot reach and what you tried."
+)
+
+UNCOMMITTED_REASON = (
+    "Your reply leaves finished work uncommitted or waiting for review: \"{sentence}\". Commit "
+    "it now, push a branch, and open or update the pull request. In Lachie's own repositories, "
+    "merge it with `shipit` when the merge does not deploy. Review happens on the pull request, "
+    "not before the commit. Leave it uncommitted only when the human said so in this thread, "
+    "and say where they did."
 )
 
 REASON = (
@@ -123,6 +142,16 @@ def credential_handoff(text):
     return None
 
 
+def uncommitted_work(text):
+    """Return the closing sentence that leaves finished work uncommitted, or None."""
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
+    for sentence in re.split(r"(?<=[.?!])\s+|\n", "\n\n".join(paragraphs[-2:])):
+        if UNCOMMITTED.search(sentence) and not re.search(r"\bnothing\b[^.?!]*\buncommitted", sentence, re.I):
+            return sentence.strip()
+    return None
+
+
 def leftover_item(text):
     """Return the first item of a closing to-do list that the agent could still do, or None."""
     prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
@@ -151,6 +180,10 @@ def main():
     ask = credential_handoff(text)
     if ask:
         json.dump({"decision": "block", "reason": CREDENTIAL_REASON.format(ask=ask[:200])}, sys.stdout)
+        return 0
+    sentence = uncommitted_work(text)
+    if sentence:
+        json.dump({"decision": "block", "reason": UNCOMMITTED_REASON.format(sentence=sentence[:200])}, sys.stdout)
         return 0
     item = leftover_item(text)
     if item:

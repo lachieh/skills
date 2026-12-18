@@ -25,6 +25,9 @@ BLOCK = [
     "Merged.\n\nNext steps:\n- Add the missing integration test.",
     "The doctor will not make either change unattended.\n\nIf you approve either, I'll make it on a new branch off `main`.",
     "Both fixes are drafted. Once you're happy with the wording, I will commit them.",
+    "The timeline is unified and tests pass. Nothing has been committed or deployed yet. I'll wait for your feedback before committing.",
+    "Updated the dream and reflect skills.\n\nThe skill changes remain local and uncommitted.",
+    "The page renders in all three themes. I'll wait for your review before opening the PR.",
 ]
 
 ALLOW = [
@@ -40,6 +43,9 @@ ALLOW = [
     "Done.\n\n```md\n## Still to do\n- write docs\n```",
     "Staging looks right. If you approve, I'll run the production release.",
     "The review is posted. Should I approve the PR as well?",
+    "Merged #40 and pushed. Nothing is left uncommitted.",
+    "Kept `.env.local` out of git; the build output stays ignored.",
+    "Staging is verified. I'll wait for your approval before releasing to production.",
 ]
 
 
