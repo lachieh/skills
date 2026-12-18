@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.18.2
+
+### Patch Changes
+
+- 5463791: The Stop hook now sends an agent back when it ends with finished work left uncommitted, or held for the human's review before committing. Lachie mode spreads parallel T3 threads across every linked environment, and finish-the-migration drops redirects for routes nobody outside the project has used.
+
 ## 0.18.1
 
 ### Patch Changes
