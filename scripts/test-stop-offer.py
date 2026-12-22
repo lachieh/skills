@@ -48,6 +48,37 @@ ALLOW = [
     "Staging is verified. I'll wait for your approval before releasing to production.",
 ]
 
+# (last human message, reply): the human approved a production step, so the reply may not stop at it.
+GRANTED = [
+    ("You have approval to roll out the API on the homelab. Handle it.",
+     "The image is published.\n\nBlocked on you: rolling out the API on the homelab."),
+    ("Consider this explicit approval to release to production.",
+     "All PRs are open. Who should press Run on the Release workflow?"),
+    ("See the docs switch through to prod, verify it works, then do the same for www.",
+     "Staging is verified. We stopped short of production because the earlier approval covered staging only."),
+    ("Get it all to production. Nobody is using the app yet.",
+     "Merged #12. Which of the staging actions do you authorize?"),
+]
+
+# The same replies after a message that grants nothing stay allowed.
+NOT_GRANTED = [
+    ("How does the release workflow work?", "Staging is verified. I'll wait for your approval before releasing to production."),
+    ("Approve the copy for the landing page.", "Updated the copy. Blocked on you: the production release."),
+]
+
+
+def transcript_verdict(human, reply):
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as transcript:
+        transcript.write(json.dumps({"type": "user", "message": {"role": "user", "content": human}}) + "\n")
+        transcript.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "content": "ok"}]}}) + "\n")
+        transcript.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": reply}]}}) + "\n")
+    try:
+        return verdict({"transcript_path": transcript.name, "last_assistant_message": reply})
+    finally:
+        Path(transcript.name).unlink()
+
 
 def verdict(event):
     result = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), capture_output=True, text=True, check=True)
@@ -71,11 +102,17 @@ def main():
     if verdict({"transcript_path": transcript.name}) != "block":
         failures.append("should read the last assistant text from the transcript when the event omits it")
     Path(transcript.name).unlink()
+    for human, reply in GRANTED:
+        if transcript_verdict(human, reply) != "block":
+            failures.append(f"should block after a production approval: {reply!r}")
+    for human, reply in NOT_GRANTED:
+        if transcript_verdict(human, reply) != "allow":
+            failures.append(f"should allow without a production approval: {reply!r}")
     if subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True).returncode != 0:
         failures.append("must exit 0 on unreadable input")
     for failure in failures:
         print(failure)
-    print(f"stop-offer: {len(BLOCK) + len(ALLOW) + 3 - len(failures)} passed, {len(failures)} failed")
+    print(f"stop-offer: {len(BLOCK) + len(ALLOW) + len(GRANTED) + len(NOT_GRANTED) + 3 - len(failures)} passed, {len(failures)} failed")
     return 1 if failures else 0
 
 

@@ -23,6 +23,15 @@ Before ending a turn on a question, an offer, or a step for the human:
   the mailbox, the issue tracker, the machine you can already reach.
 - Do the step yourself when the app has an API, a config file, or a setup job,
   or when you can mint or find the credential.
+- Use a service's supported API first. When it has none, or blocks scripted
+  clients, drive the human's signed-in browser (the T3 browser, or Chrome on
+  port 9222 through `agent-browser`). Do not ask the human to sign in, search,
+  or copy results for you. Hand over only a challenge that needs their own
+  account action, then continue.
+- Approval that names production covers the whole chain it names: merge,
+  release, deploy, and live verification, in this project and in the project
+  that runs it. Do not stop at staging or ask who presses Run. A repository
+  line that leaves releases to a human yields to it.
 - Do the reversible work you offered when the offer went unanswered once. An
   unanswered offer to deploy, communicate, or destroy authorizes nothing.
 - Fix the reversible defects you listed as found, and every sibling of the one
