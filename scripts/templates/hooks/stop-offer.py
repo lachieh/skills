@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Stop hook: keep working when a reply ends by offering reversible work, by
 leaving a to-do list of in-scope work, by handing the human a credential
-step the agent has not tried itself, or by leaving finished work uncommitted
-until the human reviews it.
+step the agent has not tried itself, by leaving finished work uncommitted
+until the human reviews it, or by stopping short of a production step the
+human approved in their last message.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
 read the same `{"decision": "block", "reason": ...}` answer from stdout.
@@ -53,6 +54,35 @@ LEFTOVER_HEADING = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.+)$")
+
+# A human message that grants a production step: an approval word and a production word.
+GRANT = re.compile(
+    r"\b(?:approv(?:al|ed|e)|authori[sz](?:ation|ed|e)|go ahead|handle it|see [^.?!]{0,40}? through|"
+    r"get it (?:all )?(?:through|to)|ship it|push it through)\b",
+    re.IGNORECASE,
+)
+PRODUCTION = re.compile(r"\b(?:prod(?:uction)?|release|deploy|roll(?:ed|ing)? ?out|go live|live)\b", re.IGNORECASE)
+
+# A reply that stops at a step the human may already have approved.
+STALL = re.compile(
+    r"\b(?:blocked on you|waiting (?:on|for) you|stopped short|"
+    r"(?:who|which of you) should (?:press|run|click|trigger)|"
+    r"which [^.?!]*\bdo you (?:authori[sz]e|approve)|does your approval (?:cover|expand|extend|include)|"
+    r"needs? your (?:approval|go[- ]ahead|sign[- ]?off|confirmation)|"
+    r"(?:wait|waiting) for your (?:approval|go[- ]ahead|sign[- ]?off)|"
+    r"(?:once|if|when) you (?:approve|confirm|say so)|"
+    r"(?:should|shall) i (?:run|start|trigger|do|proceed|go ahead)|"
+    r"ready for you to (?:run|press|release|deploy|trigger))",
+    re.IGNORECASE,
+)
+
+GRANT_REASON = (
+    "The human's last message approved this production step: \"{grant}\". Your reply stops at it "
+    "instead: \"{stall}\". That approval covers the whole chain it names: merge, release, deploy, and "
+    "live verification, and it overrides a repository rule that leaves releases to a human. Do it now. "
+    "A step that belongs to another project is a handoff to a thread there, not a blocker. Stop only "
+    "on a credential only the human has or a failure you cannot fix, and name it."
+)
 
 LEFTOVER_REASON = (
     "Your reply ends on a list of work still to do: \"{item}\". Do every item that is in scope and "
@@ -117,6 +147,47 @@ def last_assistant_text(event):
     return found
 
 
+def last_human_text(event):
+    path = event.get("transcript_path")
+    if not path:
+        return ""
+    found = ""
+    try:
+        with open(path, encoding="utf-8") as transcript:
+            for line in transcript:
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                message = entry.get("message") or {}
+                if entry.get("type") != "user" or message.get("role") != "user":
+                    continue
+                content = message.get("content")
+                if isinstance(content, str):
+                    text = content
+                else:
+                    text = "\n".join(c.get("text", "") for c in content or [] if c.get("type") == "text")
+                if text.strip() and not text.lstrip().startswith("<"):
+                    found = text
+    except OSError:
+        return ""
+    return found
+
+
+def approved_stall(text, human):
+    """Return (grant, stall) when the human approved a production step and the reply stops at it."""
+    grant = next((s for s in re.split(r"(?<=[.?!])\s+|\n", human)
+                  if GRANT.search(s) and PRODUCTION.search(s)), None)
+    if not grant:
+        return None
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
+    for sentence in re.split(r"(?<=[.?!])\s+|\n", "\n\n".join(paragraphs[-3:])):
+        if STALL.search(sentence):
+            return grant.strip(), sentence.strip()
+    return None
+
+
 def closing_offer(text):
     """Return the offer sentence that closes the reply, or None."""
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
@@ -177,6 +248,11 @@ def main():
     if event.get("stop_hook_active"):
         return 0
     text = last_assistant_text(event)
+    stalled = approved_stall(text, last_human_text(event))
+    if stalled:
+        grant, stall = stalled
+        json.dump({"decision": "block", "reason": GRANT_REASON.format(grant=grant[:200], stall=stall[:200])}, sys.stdout)
+        return 0
     ask = credential_handoff(text)
     if ask:
         json.dump({"decision": "block", "reason": CREDENTIAL_REASON.format(ask=ask[:200])}, sys.stdout)
