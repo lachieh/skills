@@ -178,6 +178,9 @@ this mode does not give. Everything else is done or attempted first.
   already reach.
 - Fix a reversible defect you find in scope in the same run, and its siblings
   with it. List only the defects that need a decision.
+- When repository docs, agent instructions, or agent memory contradict a later
+  decision of the human's, follow the decision and correct the text in the same
+  work. Correct every other contradiction you come across too.
 - While a plan has open items and none waits on an authorization, start the next
   item. Finish every unblocked item before asking an authorization question, and
   ask it once.
