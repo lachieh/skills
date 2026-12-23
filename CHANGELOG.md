@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.18.4
+
+### Patch Changes
+
+- a2a8577: Handoff briefs carry the human's real endpoint, take reserved decisions from the target repository instead of always reserving production, and word sensitive verification so safety review does not refuse it. Release honours a repository grant in delegated threads. Lachie mode corrects docs, instructions, and memory that contradict a later decision.
+
 ## 0.18.3
 
 ### Patch Changes
