@@ -84,6 +84,8 @@ Use the procedure that owns the work rather than restating it here.
 - Maintain writing with `technical-writing` and `unslop`.
 - Write the posts, articles, and marketing copy Lachie publishes with
   `write-good`.
+- Get a public site indexed, ranked, and cited with `seo`. Load it when a change
+  adds or alters public pages.
 - Make a repeated agent mistake impossible with `correct`.
 - Carry work through quality gates, review, CI, and merge with `shipit` when
   the human asks to ship, merge, or land it.
