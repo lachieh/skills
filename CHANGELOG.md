@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.18.5
+
+### Patch Changes
+
+- 3933c6e: The dream's digest no longer counts automated turns as the human's: delegated-task and launched-thread completion notices, the Hindsight repository seeding prompt, and bare slash commands such as `/compact`. It keeps the human's request from scheduled-run quotation wrappers and Codex attachment wrappers. A new test runs in CI.
+
 ## 0.18.4
 
 ### Patch Changes
