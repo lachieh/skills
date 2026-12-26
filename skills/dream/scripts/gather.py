@@ -23,12 +23,18 @@ NOT_HUMAN = (
     "<user_instructions", "# AGENTS.md", "<turn_aborted", "This session is being continued",
     "<subagent_notification", "<permissions", "[T3 Code", "Delegated task node:",
     "Background command", "Update on pull request", "Continue where you left off",
+    "Delegated task finished", "The thread you launched", "You are performing a one-time structural survey",
 )
 AGENT_BRIEF = re.compile(
     r"^(Context handoff|\"?reply with exactly|You own this task|Act as the \w+ sub-agent|Design and run an eval)"
     r"|\bLachie('s)?\b")
 FILLER = {"continue", "continue.", "go", "ok", "retry", "next"}
-GOAL_WRAPPER = re.compile(r"^This thread's goal is already set.*?\n\n", re.S)
+WRAPPERS = (
+    re.compile(r"^This thread's goal is already set.*?\n\n", re.S),
+    re.compile(r"^The preceding assistant response in this thread came from a separate scheduled run.*?User message:\s*", re.S),
+    re.compile(r"^# Files mentioned by the user:.*?## My request:\s*", re.S),
+)
+SLASH_COMMAND = re.compile(r"^/\S+$")
 REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
 EMPHASIS = re.compile(
     r"\b(again|already (said|told|did|fixed|decided)|i thought (we|i)|ftr|from now on|every time|"
@@ -100,8 +106,10 @@ def digest(row, since, until):
         opening = False
         if not message.get("timestamp") or not since <= instant(message["timestamp"]) < until:
             continue
-        text = GOAL_WRAPPER.sub("", text).strip()
-        if not text or text.lower() in FILLER:
+        for wrapper in WRAPPERS:
+            text = wrapper.sub("", text).strip()
+        text = re.sub(r"<image name=[^>]*>\s*</image>", "", text).strip()
+        if not text or text.lower() in FILLER or SLASH_COMMAND.match(text):
             continue
         turns.append({
             "agent_before": tail[-700:],
