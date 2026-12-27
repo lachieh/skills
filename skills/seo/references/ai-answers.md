@@ -2,7 +2,7 @@
 
 For pages AI answers should cite: AI Overviews, AI Mode, ChatGPT, Claude,
 Perplexity, Copilot. Also called AIO, GEO, or AEO. Google calls it SEO, so
-`seo.md` applies in full. Read 4 December 2026. Rules 1 to 9 are the engines'
+`pages.md` applies in full. Read 4 December 2026. Rules 1 to 9 are the engines'
 own documentation. Rules 10 to 16 come from openaeo's audits of 29 companies and
 two studies. Both outrank remembered tactics. The words after "not" are the
 tell. Rule numbers are stable ids.

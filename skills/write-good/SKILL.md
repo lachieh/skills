@@ -9,8 +9,8 @@ Write the posts, articles, and marketing copy Lachie publishes to these rules,
 then read the draft once and fix what breaks one. The words after "not" are the
 tell, and a reworded tell is the same tell. Every fact in an example is
 invented. Docs and pull requests belong to `technical-writing`. For a page meant
-to be found by search, also read `references/seo.md`, and `references/aio.md` if
-AI answers should cite it.
+to be found by search, also read `../seo/references/pages.md`, and
+`../seo/references/ai-answers.md` if AI answers should cite it.
 
 Rule numbers are stable ids. A removed rule leaves a gap.
 

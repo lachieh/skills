@@ -199,6 +199,9 @@ the application.
 Complete when an e2e spec fetches a public page with `Accept: text/markdown`,
 and every sitemap URL answers `200`.
 
+Before the first public launch, take the site through the baseline in the `seo`
+skill.
+
 ## Boundary audit
 
 Custom lint rules that keep the layers honest. Add once `apps/server` has real
