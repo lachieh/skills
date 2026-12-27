@@ -7,7 +7,9 @@ description: Carry repository work through quality gates, pull-request review, C
 
 Load `shipit` when the human invokes it, when they ask in the thread to ship,
 merge, or land the work, or when `lachie-mode` has you merge a pull request you
-verified. Do not load it to merge work nobody asked to merge.
+verified. In Lachie's own repositories, that covers a verified pull request
+whose merge does not deploy: merge it without waiting to be asked. Elsewhere,
+do not merge work nobody asked to merge.
 
 That request authorizes repository-scoped lifecycle work: commits, pushes,
 pull-request creation and updates, review-thread replies, and merge. It does not

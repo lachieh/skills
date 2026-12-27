@@ -2,7 +2,8 @@
 """Stop hook: keep working when a reply ends by offering reversible work, by
 leaving a to-do list of in-scope work, by handing the human a credential
 step the agent has not tried itself, by leaving finished work uncommitted
-until the human reviews it, or by stopping short of a production step the
+until the human reviews it, by handing the human a merge that does not
+deploy, or by stopping short of a production step the
 human approved in their last message.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
@@ -44,6 +45,21 @@ UNCOMMITTED = re.compile(
     r"(?:remains?|are|is|stays?|left)\s+(?:\w+\s+){0,2}uncommitted|"
     r"wait for your (?:feedback|review|go[- ]ahead|approval|ok|okay|sign[- ]?off)\b[^.?!]*\bbefore "
     r"(?:committing|pushing|opening|merging))",
+    re.IGNORECASE,
+)
+
+# A reply that hands the human the merge of a pull request.
+MERGE_HANDOFF = re.compile(
+    r"\b(?:tell me to merge|(?:i )?(?:haven't|have not|didn't|did not) merged?|"
+    r"(?:ready|waiting) for you to merge|(?:once|when|after|if) you merge|"
+    r"(?:step|decision) (?:is|that's|left (?:is|for you)) yours[^.?!]*\bmerg|"
+    r"(?:needs?|awaits?|waiting (?:on|for)) your (?:merge|go[- ]ahead to merge)|"
+    r"(?:it's|it is|is) (?:ready|green) (?:to|for you to) merge|ready to merge\b[^.?!]*\byou)",
+    re.IGNORECASE,
+)
+# A merge the reply says deploys, which still needs the human's authorization.
+MERGE_DEPLOYS = re.compile(
+    r"\bmerg\w*\b[^.?!]*\b(?:deploys?|deploying|production|prod\b|goes live|go live)\b",
     re.IGNORECASE,
 )
 
@@ -106,6 +122,13 @@ UNCOMMITTED_REASON = (
     "merge it with `shipit` when the merge does not deploy. Review happens on the pull request, "
     "not before the commit. Leave it uncommitted only when the human said so in this thread, "
     "and say where they did."
+)
+
+MERGE_REASON = (
+    "Your reply hands the human a merge: \"{sentence}\". In Lachie's own repositories, merge a "
+    "pull request you verified with `shipit` when the merge does not deploy, without asking. A "
+    "separate release or deploy can still wait for the human. If this merge deploys, or the "
+    "repository is not Lachie's own, say which in one sentence and stop."
 )
 
 REASON = (
@@ -223,6 +246,16 @@ def uncommitted_work(text):
     return None
 
 
+def merge_handoff(text):
+    """Return the closing sentence that hands the human a merge that does not deploy, or None."""
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
+    for sentence in re.split(r"(?<=[.?!])\s+|\n", "\n\n".join(paragraphs[-2:])):
+        if MERGE_HANDOFF.search(sentence) and not MERGE_DEPLOYS.search(sentence):
+            return sentence.strip()
+    return None
+
+
 def leftover_item(text):
     """Return the first item of a closing to-do list that the agent could still do, or None."""
     prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
@@ -260,6 +293,10 @@ def main():
     sentence = uncommitted_work(text)
     if sentence:
         json.dump({"decision": "block", "reason": UNCOMMITTED_REASON.format(sentence=sentence[:200])}, sys.stdout)
+        return 0
+    sentence = merge_handoff(text)
+    if sentence:
+        json.dump({"decision": "block", "reason": MERGE_REASON.format(sentence=sentence[:200])}, sys.stdout)
         return 0
     item = leftover_item(text)
     if item:

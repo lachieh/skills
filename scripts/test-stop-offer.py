@@ -28,6 +28,9 @@ BLOCK = [
     "The timeline is unified and tests pass. Nothing has been committed or deployed yet. I'll wait for your feedback before committing.",
     "Updated the dream and reflect skills.\n\nThe skill changes remain local and uncommitted.",
     "The page renders in all three themes. I'll wait for your review before opening the PR.",
+    "PR #7 is ready to merge. CI passed and there are no review comments.\n\nThe remaining step is yours: tell me to merge and release it.",
+    "The scenes are pushed and every test passes. I haven't merged it yet.",
+    "Checks are green. It's ready for you to merge.",
 ]
 
 ALLOW = [
@@ -46,6 +49,8 @@ ALLOW = [
     "Merged #40 and pushed. Nothing is left uncommitted.",
     "Kept `.env.local` out of git; the build output stays ignored.",
     "Staging is verified. I'll wait for your approval before releasing to production.",
+    "All checks passed.\n\n**Next step is yours:** merge #24, which deploys the fixes to production.",
+    "The PR is green. Merging it deploys the site, so it's ready for you to merge.",
 ]
 
 # (last human message, reply): the human approved a production step, so the reply may not stop at it.
