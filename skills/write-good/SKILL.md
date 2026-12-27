@@ -46,7 +46,8 @@ Rule numbers are stable ids. A removed rule leaves a gap.
     files over 10 MB", not "After a lot of testing, some interesting results
     emerged".
 13. Use the real name of each tool, file, command, and term. "Turborepo", not
-    "the build tool".
+    "the build tool". His consultancy is "Hellotimber", one word, never
+    "Hello Timber".
 14. Match confidence to the evidence. State a supported claim, a blocker, or a
     recommendation plainly, and label a preference or a guess. "The retry loop
     discards the error." "I'd use tabs here, but that's taste."
