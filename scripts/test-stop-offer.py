@@ -31,6 +31,8 @@ BLOCK = [
     "PR #7 is ready to merge. CI passed and there are no review comments.\n\nThe remaining step is yours: tell me to merge and release it.",
     "The scenes are pushed and every test passes. I haven't merged it yet.",
     "Checks are green. It's ready for you to merge.",
+    "## Question for you\n\nShould I add the shell fix to the open PR? I'd say yes, since no reviewer has picked it up. It means another automated review. Otherwise it goes out with the next update.",
+    "The wording is right, but the colour could mislead. I left it for the next sync. Tell me if you'd rather have it fixed in this PR.\n\nOtherwise there's nothing for you to do. Review takes about two weeks.",
 ]
 
 ALLOW = [
@@ -51,6 +53,7 @@ ALLOW = [
     "Staging is verified. I'll wait for your approval before releasing to production.",
     "All checks passed.\n\n**Next step is yours:** merge #24, which deploys the fixes to production.",
     "The PR is green. Merging it deploys the site, so it's ready for you to merge.",
+    "Should I run the production deploy now? I'd say yes. Otherwise it waits for Monday.",
 ]
 
 # (last human message, reply): the human approved a production step, so the reply may not stop at it.
