@@ -17,7 +17,7 @@ import sys
 OFFER = re.compile(
     r"\b(say the word|want me to|do you want me to|should i|shall i|would you like me to|"
     r"if you(?:'d| would)? like,? i(?:'ll| can| will)|let me know if you(?:'d| would)? (?:like|want)|"
-    r"tell me (?:when|if) you want|i can also\b[^.?!]*\bif you|"
+    r"tell me (?:when|if) you(?:'d| would)? (?:want|rather|prefer)|i can also\b[^.?!]*\bif you|"
     r"(?:if|once|when) you(?:'re)? (?:approve|agree|okay|ok|happy)\b[^.?!]*\bi(?:'ll| can| will)\b)",
     re.IGNORECASE,
 )
@@ -212,17 +212,22 @@ def approved_stall(text, human):
 
 
 def closing_offer(text):
-    """Return the offer sentence that closes the reply, or None."""
+    """Return the offer sentence that closes the reply, or None.
+
+    The closing is the last paragraph, and the one before it when the last
+    begins with "Otherwise", because that paragraph only says what happens if
+    the human declines the offer above it.
+    """
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
-    if not paragraphs:
+    if not paragraphs or paragraphs[-1].startswith("```"):
         return None
-    last = paragraphs[-1]
-    if last.startswith("```"):
-        return None
-    sentences = re.split(r"(?<=[.?!])\s+", last)
-    for sentence in reversed(sentences[-2:]):
-        if OFFER.search(sentence) and not NEEDS_HUMAN.search(sentence):
-            return sentence.strip()
+    closing = paragraphs[-1:]
+    if len(paragraphs) > 1 and re.match(r"\W*otherwise\b", paragraphs[-1], re.IGNORECASE):
+        closing = paragraphs[-2:]
+    for paragraph in reversed(closing):
+        for sentence in reversed(re.split(r"(?<=[.?!])\s+", paragraph)):
+            if OFFER.search(sentence) and not NEEDS_HUMAN.search(sentence):
+                return sentence.strip()
     return None
 
 
