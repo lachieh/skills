@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.19.2
+
+### Patch Changes
+
+- 24f84cb: Send agents back when a reply's open question sits above a closing "Otherwise" paragraph or reads "tell me if you'd rather", and add three lachie-mode rules: keep Lachie's personal details off anything public, answer a question without starting new work, and move a thread to the machine whose devices it needs.
+
 ## 0.19.1
 
 ### Patch Changes
