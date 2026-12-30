@@ -435,7 +435,8 @@ machine's age-encrypted service-account token, in the main checkout only;
 `*.local` does not match it.
 
 `.dockerignore`: `.git`, `.nub`, `.turbo`, `.cache`, `node_modules`,
-`**/dist`, `**/.output`, `.env`, `.env.*`, `*.db`, `*.db-shm`, `*.db-wal`,
+`**/dist`, `**/.output`, `.env`, `.env.*`, `**/fnox.local.toml`,
+`*.db`, `*.db-shm`, `*.db-wal`,
 `playwright-report`, `test-results`, `**/*.test.ts`, `**/*.test.tsx`.
 
 ## Dependabot

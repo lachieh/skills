@@ -163,7 +163,10 @@ clone: `mise install`, `nub install`, `mise exec -- hk install --mise` (once
 per clone), `nub run dev`, and the environment variables the server reads,
 each with its default. When the project has
 `fnox.toml`, say that a human runs `scripts/bootstrap-fnox.sh` once per
-machine and that secrets come from `fnox exec`, not `.env` files.
+machine and that secrets come from `fnox exec`, not `.env` files. For the
+initial vault setup, show
+`OP_ACCOUNT='<account>' bash scripts/setup-1password.sh` with a literal
+placeholder for the account address.
 
 ## Environment variables
 

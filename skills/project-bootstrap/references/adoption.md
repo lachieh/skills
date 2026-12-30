@@ -40,6 +40,19 @@ Which steps apply to an existing repository:
   and `fnox.local.toml` in `.gitignore`. Without the mise entries
   `bootstrap-fnox.sh` fails its last check. Without the ignore entry the
   machine's encrypted token can be committed.
+  In a linked worktree, also verify the ignore in the main checkout before
+  giving the human the setup command. `bootstrap-fnox.sh` writes there even
+  when that checkout predates this branch's `.gitignore`:
+
+  ```sh
+  git -C <main-checkout> check-ignore fnox.local.toml
+  ```
+
+  If the check fails, resolve the clone's local exclusion file with
+  `git -C <main-checkout> rev-parse --path-format=absolute --git-path info/exclude`.
+  Append `/fnox.local.toml` on a new line, preserving all existing exclusions,
+  then rerun `check-ignore`. Do not run setup until it succeeds.
+
 - **3, secrets.** Applies in full, through "Adopting an existing project" in
   `secrets-and-agent-access.md`.
 - **4 to 7, packages, server, modules, tests.** Survey them and keep the

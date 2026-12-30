@@ -90,16 +90,19 @@ repository.
   with `promptError` or "account is not signed in". Do not run the script from
   the agent. Give the human the one command that runs it in their own
   Terminal, with the absolute path of the checkout that holds the script:
-  `bash <checkout>/scripts/setup-1password.sh`.
+  `OP_ACCOUNT='<account>' bash <checkout>/scripts/setup-1password.sh`.
+  Pass the account address at runtime. Keep the literal `<account>` placeholder
+  in committed scripts and documentation.
 - The script stops at the first failure (`set -euo pipefail`) and skips work
   already done, so the human can rerun it after a timeout.
 
 The script:
 
 1. Runs `unset OP_SERVICE_ACCOUNT_TOKEN` (see the fnox shell hook below).
-2. Exports `OP_ACCOUNT` as `<account>`, so every `op` call uses that account.
-   Take the value from `op account list`, and ask which account it is when
-   there is more than one.
+2. Requires a nonempty `OP_ACCOUNT` before any `op` call and exports it so
+   every call uses that account, including `bootstrap-fnox.sh`. Take the value
+   from `op account list`, and ask which account it is when there is more than
+   one. Never substitute the address into a committed file.
 3. Creates `project-<project>`, and `Agent Automation` when it is missing.
 4. Creates the service account and stores its token in the project vault as
    `op-service-account` in one pipeline. 1Password returns the token once.
@@ -159,7 +162,7 @@ before the rest of the alignment. In this order:
    without printing it. The setup script overwrites every stored copy, and
    step 6 needs the old token.
 2. Give the human
-   `bash <checkout>/scripts/setup-1password.sh --rename-vault '<old name>'`,
+   `OP_ACCOUNT='<account>' bash <checkout>/scripts/setup-1password.sh --rename-vault '<old name>'`,
    with `--replace-account` when the account is replaced. `<checkout>` is the
    worktree on the pull request's branch, since the script and the renamed
    references exist only there. Poll as above from that worktree.
