@@ -31,7 +31,8 @@ skill agents load later for the secrets and hosting knowledge in
 ## Placeholders
 
 Every template and reference uses these. Resolve them once in step 1 and
-substitute everywhere.
+substitute everywhere except `<account>`. Pass the account address only at
+runtime through `OP_ACCOUNT`; keep `<account>` literal in committed examples.
 
 | Placeholder     | Meaning                                                  | Example                  |
 | --------------- | -------------------------------------------------------- | ------------------------ |

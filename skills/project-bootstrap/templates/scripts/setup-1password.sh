@@ -25,7 +25,7 @@
 set -euo pipefail
 umask 077
 
-account='<account>'
+account="${OP_ACCOUNT:?Set OP_ACCOUNT to your 1Password account address}"
 vault='project-<project>'
 shared='Agent Automation'
 service_account='agent-<project>'
