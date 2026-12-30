@@ -41,6 +41,8 @@ Read that file before you act. Do not guess at a setting.
 - Cloudflare tokens are account tokens, not user tokens.
 - A credential you can create through an API or the signed-in browser is
   yours to create. Do not hand that work to the human.
+- Leave the human signed in to every dashboard in the shared browser. Sign
+  out, clear its cookies, or switch accounts only when they ask.
 - An operational task, such as opening a dashboard session, is a mise task
   under `.config/mise/tasks/`. Build, lint, and test scripts stay where the
   repository keeps them.
