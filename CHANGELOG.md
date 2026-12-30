@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.19.4
+
+### Patch Changes
+
+- 9bd714a: Require the 1Password account at runtime during project bootstrap, verify the main checkout ignores fnox.local.toml before adoption setup, and exclude that file from Docker contexts at every depth.
+
 ## 0.19.3
 
 ### Patch Changes
