@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.19.3
+
+### Patch Changes
+
+- 10711bd: project-operations: leave the human signed in to dashboards in the shared browser, and sign out or switch accounts only when they ask.
+
 ## 0.19.2
 
 ### Patch Changes
