@@ -3,8 +3,8 @@
 leaving a to-do list of in-scope work, by handing the human a credential
 step the agent has not tried itself, by leaving finished work uncommitted
 until the human reviews it, by handing the human a merge that does not
-deploy, or by stopping short of a production step the
-human approved in their last message.
+deploy, by naming a defect it found and saying it left the defect alone, or by
+stopping short of a production step the human approved in their last message.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
 read the same `{"decision": "block", "reason": ...}` answer from stdout.
@@ -60,6 +60,20 @@ MERGE_HANDOFF = re.compile(
 # A merge the reply says deploys, which still needs the human's authorization.
 MERGE_DEPLOYS = re.compile(
     r"\bmerg\w*\b[^.?!]*\b(?:deploys?|deploying|production|prod\b|goes live|go live)\b",
+    re.IGNORECASE,
+)
+
+# A sentence that says the agent left a just-named problem alone.
+LEFT_ALONE = re.compile(
+    r"\b(?:i (?:haven't|have not|didn't|did not) (?:changed?|fixed|fix|addressed|address) (?:it|that|this|them|those)\b|"
+    r"(?:this|the) (?:pr|pull request|change|fix) (?:doesn't|does not) (?:change|fix|address) (?:it|that|this|them)\b|"
+    r"i(?:'d| would) fix (?:it|that|this|them|those) next\b)",
+    re.IGNORECASE,
+)
+# The paragraph around it names a defect, not just code that was already right.
+DEFECT = re.compile(
+    r"\b(?:fail\w*|broken|break\w*|error\w*|bug\w*|slow\w*|retired|deprecated|wrong|missing|stale|"
+    r"firing|can't|cannot|won't|isn't working|not working|haven't been|hasn't been|crash\w*|timed? ?out)\b",
     re.IGNORECASE,
 )
 
@@ -122,6 +136,13 @@ UNCOMMITTED_REASON = (
     "merge it with `shipit` when the merge does not deploy. Review happens on the pull request, "
     "not before the commit. Leave it uncommitted only when the human said so in this thread, "
     "and say where they did."
+)
+
+LEFT_ALONE_REASON = (
+    "Your reply names a problem you found and leaves it alone: \"{sentence}\". Fix a reversible "
+    "defect you found in this turn, in this pull request or a follow-up one, then report it fixed. "
+    "Leave it only when the fix deploys or releases, communicates outside the repository, destroys "
+    "data you did not create, or needs a credential or decision only the human has, and say which."
 )
 
 MERGE_REASON = (
@@ -261,6 +282,19 @@ def merge_handoff(text):
     return None
 
 
+def left_alone(text):
+    """Return the sentence that leaves a just-named defect unfixed, or None."""
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
+    for paragraph in paragraphs[-3:]:
+        if not DEFECT.search(paragraph):
+            continue
+        for sentence in re.split(r"(?<=[.?!])\s+|\n", paragraph):
+            if LEFT_ALONE.search(sentence) and not NEEDS_HUMAN.search(sentence):
+                return sentence.strip()
+    return None
+
+
 def leftover_item(text):
     """Return the first item of a closing to-do list that the agent could still do, or None."""
     prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
@@ -306,6 +340,10 @@ def main():
     item = leftover_item(text)
     if item:
         json.dump({"decision": "block", "reason": LEFTOVER_REASON.format(item=item[:200])}, sys.stdout)
+        return 0
+    sentence = left_alone(text)
+    if sentence:
+        json.dump({"decision": "block", "reason": LEFT_ALONE_REASON.format(sentence=sentence[:200])}, sys.stdout)
         return 0
     offer = closing_offer(text)
     if offer:

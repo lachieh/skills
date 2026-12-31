@@ -32,6 +32,9 @@ BLOCK = [
     "The scenes are pushed and every test passes. I haven't merged it yet.",
     "Checks are green. It's ready for you to merge.",
     "## Question for you\n\nShould I add the shell fix to the open PR? I'd say yes, since no reviewer has picked it up. It means another automated review. Otherwise it goes out with the next update.",
+    "Released.\n\n**Separate problem:** the release-notes step failed because its model was retired. Future releases will hit the same error. I haven't changed it.",
+    "Tests pass.\n\n**Still slow:** the sitemap took 19 seconds to build and will get slower. This PR doesn't change that.",
+    "Upgrades are done.\n\n**Needs your attention:** alerts haven't been reaching Slack because the webhook file is missing. This predates today's work and I didn't change it.",
     "The wording is right, but the colour could mislead. I left it for the next sync. Tell me if you'd rather have it fixed in this PR.\n\nOtherwise there's nothing for you to do. Review takes about two weeks.",
 ]
 
@@ -54,6 +57,8 @@ ALLOW = [
     "All checks passed.\n\n**Next step is yours:** merge #24, which deploys the fixes to production.",
     "The PR is green. Merging it deploys the site, so it's ready for you to merge.",
     "Should I run the production deploy now? I'd say yes. Otherwise it waits for Monday.",
+    "The config was already correct, so I haven't changed it. Tests pass.",
+    "The login flow failed only in the old test. I didn't change it because the fix needs a production deploy.",
 ]
 
 # (last human message, reply): the human approved a production step, so the reply may not stop at it.
