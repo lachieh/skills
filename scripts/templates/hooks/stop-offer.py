@@ -70,7 +70,19 @@ LEFT_ALONE = re.compile(
     r"i(?:'d| would) fix (?:it|that|this|them|those) next\b)",
     re.IGNORECASE,
 )
-# The paragraph around it names a defect, not just code that was already right.
+# A sentence that gives its own reason for leaving the thing alone.
+LEFT_FOR_A_REASON = re.compile(
+    r"\b(?:so i|because|since|already|intentional\w*|on purpose|you (?:said|asked|told)|third[- ]party|"
+    r"upstream|can't reproduce|cannot reproduce|read[- ]only)\b",
+    re.IGNORECASE,
+)
+# A step only the human can take, matched as a whole word so "release-notes" and "payload" do not count.
+HUMAN_STEP = re.compile(
+    r"(?<![\w-])(?:deploy\w*|release|released|production|prod|publish\w*|credentials?|password|token|secret|"
+    r"sign[- ]?in|log[- ]?in|billing|purchase|payment|email)(?![\w-])",
+    re.IGNORECASE,
+)
+# The sentence, or the one before it, names a defect, not just code that was already right.
 DEFECT = re.compile(
     r"\b(?:fail\w*|broken|break\w*|error\w*|bug\w*|slow\w*|retired|deprecated|wrong|missing|stale|"
     r"firing|can't|cannot|won't|isn't working|not working|haven't been|hasn't been|crash\w*|timed? ?out)\b",
@@ -141,8 +153,9 @@ UNCOMMITTED_REASON = (
 LEFT_ALONE_REASON = (
     "Your reply names a problem you found and leaves it alone: \"{sentence}\". Fix a reversible "
     "defect you found in this turn, in this pull request or a follow-up one, then report it fixed. "
-    "Leave it only when the fix deploys or releases, communicates outside the repository, destroys "
-    "data you did not create, or needs a credential or decision only the human has, and say which."
+    "Leave it only when this thread is read-only, the human told you to leave it, or the fix deploys "
+    "or releases, communicates outside the repository, destroys data you did not create, or needs a "
+    "credential or decision only the human has, and say which."
 )
 
 MERGE_REASON = (
@@ -284,13 +297,19 @@ def merge_handoff(text):
 
 def left_alone(text):
     """Return the sentence that leaves a just-named defect unfixed, or None."""
-    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    prose = re.sub(r"```.*?(?:```|$)", "", text.replace("\u2019", "'"), flags=re.DOTALL)
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
     for paragraph in paragraphs[-3:]:
-        if not DEFECT.search(paragraph):
-            continue
-        for sentence in re.split(r"(?<=[.?!])\s+|\n", paragraph):
-            if LEFT_ALONE.search(sentence) and not NEEDS_HUMAN.search(sentence):
+        sentences = [s for s in re.split(r"(?<=[.?!])\s+|\n", paragraph) if s.strip()]
+        for i, sentence in enumerate(sentences):
+            match = LEFT_ALONE.search(sentence)
+            if not match:
+                continue
+            clause = re.split(r",? and |; ", sentence[:match.start()])[-1] + sentence[match.start():]
+            if LEFT_FOR_A_REASON.search(clause):
+                continue
+            context = " ".join(sentences[max(i - 1, 0):i + 1])
+            if DEFECT.search(context) and not HUMAN_STEP.search(context):
                 return sentence.strip()
     return None
 
