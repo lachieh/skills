@@ -22,9 +22,18 @@ OFFER = re.compile(
     re.IGNORECASE,
 )
 
+PERSONAL_STEP = re.compile(
+    r"\b(?:passkeys?|terms (?:of (?:service|use)|and conditions)|(?:store|developer|legal) agreements?|"
+    r"(?:accept|agree to|sign) (?:the |these )?(?:new )?(?:terms|agreements?)|"
+    r"(?:store|legal|privacy|compliance|data safety) declarations?|"
+    r"declarations? (?:answers?|needs? your (?:confirmation|approval))|"
+    r"(?:confirm|submit) (?:the |these )?declarations?)\b",
+    re.IGNORECASE,
+)
+
 # An offer about one of these still needs the human, so the turn may end on it.
 NEEDS_HUMAN = re.compile(
-    r"\b(deploy|release|production|prod\b|publish|send|email|post\b|tweet|reply to|"
+    PERSONAL_STEP.pattern + r"|\b(deploy|release|production|prod\b|publish|send|email|post\b|tweet|reply to|"
     r"force[- ]push|drop\b|wipe|credential|password|token|secret|sign[- ]?in|log[- ]?in|"
     r"pay|purchase|buy|billing|approve (?:the |this |that )?(?:pr|pull request|payment|charge))",
     re.IGNORECASE,
@@ -63,29 +72,31 @@ MERGE_DEPLOYS = re.compile(
     re.IGNORECASE,
 )
 
-# A sentence that says the agent left a just-named problem alone.
 LEFT_ALONE = re.compile(
     r"\b(?:i (?:haven't|have not|didn't|did not) (?:changed?|fixed|fix|addressed|address) (?:it|that|this|them|those)\b|"
     r"(?:this|the) (?:pr|pull request|change|fix) (?:doesn't|does not) (?:change|fix|address) (?:it|that|this|them)\b|"
     r"i(?:'d| would) fix (?:it|that|this|them|those) next\b)",
     re.IGNORECASE,
 )
-# A sentence that gives its own reason for leaving the thing alone.
-LEFT_FOR_A_REASON = re.compile(
-    r"\b(?:so i|because|since|already|intentional\w*|on purpose|you (?:said|asked|told)|third[- ]party|"
-    r"upstream|can't reproduce|cannot reproduce|read[- ]only)\b",
+READ_ONLY = re.compile(
+    r"\b(?:read[- ]only|review only|(?:don't|do not) (?:edit|modify|change anything|make (?:any )?changes))\b",
     re.IGNORECASE,
 )
-# A step only the human can take, matched as a whole word so "release-notes" and "payload" do not count.
+LEFT_FOR_A_REASON = re.compile(
+    r"\b(?:already (?:correct|right|works|retries)|intentional\w*|on purpose|by design|"
+    r"you (?:said|asked|told)|third[- ]party|upstream|(?:can't|cannot|couldn't) reproduce|read[- ]only)\b",
+    re.IGNORECASE,
+)
 HUMAN_STEP = re.compile(
     r"(?<![\w-])(?:deploy\w*|release|released|production|prod|publish\w*|credentials?|password|token|secret|"
-    r"sign[- ]?in|log[- ]?in|billing|purchase|payment|email)(?![\w-])",
+    r"sign[- ]?in|log[- ]?in|billing|purchase|payment|email|destructive|wipe|force[- ]push)(?![\w-])",
     re.IGNORECASE,
 )
-# The sentence, or the one before it, names a defect, not just code that was already right.
 DEFECT = re.compile(
+    r"\b(?P<resolved>(?:no(?: longer)?|zero|not|without|fixed|resolved)(?: (?:a|an|the|any|new|test))? )?"
     r"\b(?:fail\w*|broken|break\w*|error\w*|bug\w*|slow\w*|retired|deprecated|wrong|missing|stale|"
-    r"firing|can't|cannot|won't|isn't working|not working|haven't been|hasn't been|crash\w*|timed? ?out)\b",
+    r"firing|can't|cannot|won't|isn't working|not working|haven't been|hasn't been|crash\w*|timed? ?out)\b"
+    r"(?! (?:is|are) (?:now )?(?:fixed|resolved)\b)",
     re.IGNORECASE,
 )
 
@@ -121,9 +132,10 @@ STALL = re.compile(
 GRANT_REASON = (
     "The human's last message approved this production step: \"{grant}\". Your reply stops at it "
     "instead: \"{stall}\". That approval covers the whole chain it names: merge, release, deploy, and "
-    "live verification, and it overrides a repository rule that leaves releases to a human. Do it now. "
-    "A step that belongs to another project is a handoff to a thread there, not a blocker. Stop only "
-    "on a credential only the human has or a failure you cannot fix, and name it."
+    "live verification, and it overrides a repository rule that leaves releases to a human. "
+    "Continue the approved work. Hand a step in another project to a thread there. "
+    "Leave passkeys, accepting terms and agreements, and confirming "
+    "declaration answers to the human. Name any credential only the human has or failure you cannot fix."
 )
 
 LEFTOVER_REASON = (
@@ -151,8 +163,8 @@ UNCOMMITTED_REASON = (
 )
 
 LEFT_ALONE_REASON = (
-    "Your reply names a problem you found and leaves it alone: \"{sentence}\". Fix a reversible "
-    "defect you found in this turn, in this pull request or a follow-up one, then report it fixed. "
+    "Your reply names a problem you found and leaves it alone: \"{sentence}\". If the defect is "
+    "in scope and reversible, fix it in this pull request or a follow-up, then verify the fix. "
     "Leave it only when this thread is read-only, the human told you to leave it, or the fix deploys "
     "or releases, communicates outside the repository, destroys data you did not create, or needs a "
     "credential or decision only the human has, and say which."
@@ -231,17 +243,25 @@ def last_human_text(event):
     return found
 
 
+def closing_sentences(text):
+    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
+    return [s.strip() for s in re.split(r"(?<=[.?!])\s+|\n", "\n".join(paragraphs[-3:])) if s.strip()]
+
+
 def approved_stall(text, human):
     """Return (grant, stall) when the human approved a production step and the reply stops at it."""
     grant = next((s for s in re.split(r"(?<=[.?!])\s+|\n", human)
                   if GRANT.search(s) and PRODUCTION.search(s)), None)
     if not grant:
         return None
-    prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
-    for sentence in re.split(r"(?<=[.?!])\s+|\n", "\n\n".join(paragraphs[-3:])):
-        if STALL.search(sentence):
-            return grant.strip(), sentence.strip()
+    sentences = closing_sentences(text)
+    for i, sentence in enumerate(sentences):
+        if not STALL.search(sentence) or PERSONAL_STEP.search(sentence):
+            continue
+        if i and PERSONAL_STEP.search(sentences[i - 1]) and not PRODUCTION.search(sentence):
+            continue
+        return grant.strip(), sentence
     return None
 
 
@@ -295,22 +315,18 @@ def merge_handoff(text):
     return None
 
 
-def left_alone(text):
-    """Return the sentence that leaves a just-named defect unfixed, or None."""
-    prose = re.sub(r"```.*?(?:```|$)", "", text.replace("\u2019", "'"), flags=re.DOTALL)
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
-    for paragraph in paragraphs[-3:]:
-        sentences = [s for s in re.split(r"(?<=[.?!])\s+|\n", paragraph) if s.strip()]
-        for i, sentence in enumerate(sentences):
-            match = LEFT_ALONE.search(sentence)
-            if not match:
-                continue
-            clause = re.split(r",? and |; ", sentence[:match.start()])[-1] + sentence[match.start():]
-            if LEFT_FOR_A_REASON.search(clause):
-                continue
-            context = " ".join(sentences[max(i - 1, 0):i + 1])
-            if DEFECT.search(context) and not HUMAN_STEP.search(context):
-                return sentence.strip()
+def left_alone(text, human):
+    if READ_ONLY.search(human.replace("\u2019", "'")):
+        return None
+    sentences = closing_sentences(text.replace("\u2019", "'"))
+    for i, sentence in enumerate(sentences):
+        if not LEFT_ALONE.search(sentence):
+            continue
+        context = " ".join(sentences[max(i - 1, 0):i + 1])
+        if LEFT_FOR_A_REASON.search(context) or HUMAN_STEP.search(context) or PERSONAL_STEP.search(context):
+            continue
+        if any(not match["resolved"] for match in DEFECT.finditer(context)):
+            return sentence
     return None
 
 
@@ -339,7 +355,8 @@ def main():
     if event.get("stop_hook_active"):
         return 0
     text = last_assistant_text(event)
-    stalled = approved_stall(text, last_human_text(event))
+    human = last_human_text(event)
+    stalled = approved_stall(text, human)
     if stalled:
         grant, stall = stalled
         json.dump({"decision": "block", "reason": GRANT_REASON.format(grant=grant[:200], stall=stall[:200])}, sys.stdout)
@@ -360,7 +377,7 @@ def main():
     if item:
         json.dump({"decision": "block", "reason": LEFTOVER_REASON.format(item=item[:200])}, sys.stdout)
         return 0
-    sentence = left_alone(text)
+    sentence = left_alone(text, human)
     if sentence:
         json.dump({"decision": "block", "reason": LEFT_ALONE_REASON.format(sentence=sentence[:200])}, sys.stdout)
         return 0
