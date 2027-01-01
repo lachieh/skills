@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.19.5
+
+### Patch Changes
+
+- 2c475e6: The Stop hook asks agents to fix reversible defects they report leaving unresolved. `interrogate` continues reviews when a provider is unavailable. `project-operations` directs passkey steps to the human's browser. Even with production approval, the human accepts agreements and confirms declaration answers.
+
 ## 0.19.4
 
 ### Patch Changes
