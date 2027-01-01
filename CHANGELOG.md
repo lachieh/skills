@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.19.6
+
+### Patch Changes
+
+- 5f314e7: Dream now excludes status notices for completed, failed and interrupted child tasks from the digest of human messages.
+
 ## 0.19.5
 
 ### Patch Changes
