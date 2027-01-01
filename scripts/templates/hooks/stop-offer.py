@@ -3,8 +3,8 @@
 leaving a to-do list of in-scope work, by handing the human a credential
 step the agent has not tried itself, by leaving finished work uncommitted
 until the human reviews it, by handing the human a merge that does not
-deploy, or by stopping short of a production step the
-human approved in their last message.
+deploy, by naming a defect it found and saying it left the defect alone, or by
+stopping short of a production step the human approved in their last message.
 
 Claude Code and Codex both run this on Stop with the same JSON on stdin and
 read the same `{"decision": "block", "reason": ...}` answer from stdout.
@@ -22,9 +22,18 @@ OFFER = re.compile(
     re.IGNORECASE,
 )
 
+PERSONAL_STEP = re.compile(
+    r"\b(?:passkeys?|terms (?:of (?:service|use)|and conditions)|(?:store|developer|legal) agreements?|"
+    r"(?:accept|agree to|sign) (?:the |these )?(?:new )?(?:terms|agreements?)|"
+    r"(?:store|legal|privacy|compliance|data safety) declarations?|"
+    r"declarations? (?:answers?|needs? your (?:confirmation|approval))|"
+    r"(?:confirm|submit) (?:the |these )?declarations?)\b",
+    re.IGNORECASE,
+)
+
 # An offer about one of these still needs the human, so the turn may end on it.
 NEEDS_HUMAN = re.compile(
-    r"\b(deploy|release|production|prod\b|publish|send|email|post\b|tweet|reply to|"
+    PERSONAL_STEP.pattern + r"|\b(deploy|release|production|prod\b|publish|send|email|post\b|tweet|reply to|"
     r"force[- ]push|drop\b|wipe|credential|password|token|secret|sign[- ]?in|log[- ]?in|"
     r"pay|purchase|buy|billing|approve (?:the |this |that )?(?:pr|pull request|payment|charge))",
     re.IGNORECASE,
@@ -63,6 +72,38 @@ MERGE_DEPLOYS = re.compile(
     re.IGNORECASE,
 )
 
+LEFT_ALONE = re.compile(
+    r"\b(?:i (?:haven't|have not|didn't|did not) (?:changed?|fixed|fix|addressed|address) (?:it|that|this|them|those)\b|"
+    r"(?:this|the) (?:pr|pull request|change|fix) (?:doesn't|does not) (?:change|fix|address) (?:it|that|this|them)\b|"
+    r"i(?:'d| would) fix (?:it|that|this|them|those) next\b)",
+    re.IGNORECASE,
+)
+READ_ONLY = re.compile(
+    r"\b(?:read[- ]only(?=[.:,]|$| (?:review|audit|analysis|check|task|interrogate)\b)|"
+    r"(?:stay|remain|keep (?:it|this)) read[- ]only|"
+    r"review only|(?:don't|do not) (?:edit|modify|change anything|make (?:any )?changes))\b",
+    re.IGNORECASE,
+)
+LEFT_FOR_A_REASON = re.compile(
+    r"\b(?:already (?:correct|right|works|retries)|intentional\w*|on purpose|by design|"
+    r"(?:handles|behaves|works) [^.?!]{0,64}?(?:correctly|as (?:intended|expected))|"
+    r"you (?:said|asked|told)|third[- ]party|upstream|(?:can't|cannot|couldn't) reproduce|read[- ]only)\b",
+    re.IGNORECASE,
+)
+HUMAN_STEP = re.compile(
+    r"(?<![\w-])(?:deploy\w*|release|released|production|prod|publish\w*|credentials?|password|token|secret|"
+    r"sign[- ]?in|log[- ]?in|billing|purchase|payment|email|destructive|wipe|force[- ]push)(?![\w-])",
+    re.IGNORECASE,
+)
+DEFECT = re.compile(
+    r"\b(?P<resolved>(?:no(?: longer)?|zero|not|without|fixed|resolved)(?: (?:a|an|the|any|new|test))? )?"
+    r"\b(?:fail(?:s|ed|ing|ures?)?|broken|break(?:s|ing)?|errors?(?! (?:messages?|handling)\b)|bugs?|"
+    r"slow\w*|retired|deprecated|wrong|missing|stale|firing|can't|cannot|won't|isn't working|"
+    r"not working|haven't been|hasn't been|crash\w*|timed? out)\b"
+    r"(?! (?:is|are) (?:now )?(?:fixed|resolved)\b)",
+    re.IGNORECASE,
+)
+
 # A heading that introduces work the agent left undone.
 LEFTOVER_HEADING = re.compile(
     r"^\s*(?:#+\s*|\*\*)?(?:still to do|left to do|to ?do|next steps?|open items?|remaining(?: work| items)?|"
@@ -71,13 +112,16 @@ LEFTOVER_HEADING = re.compile(
 )
 LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.+)$")
 
-# A human message that grants a production step: an approval word and a production word.
 GRANT = re.compile(
-    r"\b(?:approv(?:al|ed|e)|authori[sz](?:ation|ed|e)|go ahead|handle it|see [^.?!]{0,40}? through|"
-    r"get it (?:all )?(?:through|to)|ship it|push it through)\b",
+    r"^(?:(?:yes|ok(?:ay)?|please)[, ]+)*(?:"
+    r"i (?:explicitly )?(?:approve|authori[sz]e)|you (?:have (?:my )?(?:explicit )?approval|are authori[sz]ed)|"
+    r"consider this (?:explicit )?approval|(?:production |prod )?(?:release |deploy(?:ment)? )?(?:is )?approved|"
+    r"go ahead|handle it|see [^.?!]{0,40}? through|get it (?:all )?(?:through|to)|ship it|push it through)\b",
     re.IGNORECASE,
 )
 PRODUCTION = re.compile(r"\b(?:prod(?:uction)?|release|deploy|roll(?:ed|ing)? ?out|go live|live)\b", re.IGNORECASE)
+WITHHELD = re.compile(r"\b(?:not|don't|never|except|without|unless|until)\b", re.IGNORECASE)
+QUOTED = re.compile(r'`[^`\n]*`|"[^"\n]*"|“[^”\n]*”')
 
 # A reply that stops at a step the human may already have approved.
 STALL = re.compile(
@@ -93,11 +137,12 @@ STALL = re.compile(
 )
 
 GRANT_REASON = (
-    "The human's last message approved this production step: \"{grant}\". Your reply stops at it "
-    "instead: \"{stall}\". That approval covers the whole chain it names: merge, release, deploy, and "
-    "live verification, and it overrides a repository rule that leaves releases to a human. Do it now. "
-    "A step that belongs to another project is a handoff to a thread there, not a blocker. Stop only "
-    "on a credential only the human has or a failure you cannot fix, and name it."
+    "Compare your reply \"{stall}\" with the human's instruction \"{grant}\". "
+    "This hook cannot grant approval. Proceed only if the human explicitly authorized this step. "
+    "A production approval covers the merge, release, deploy and live checks it names, even if "
+    "the repository normally leaves releases to a human. Hand work in another project to a thread there. "
+    "Leave passkeys, accepting terms and agreements, and confirming "
+    "declaration answers to the human. Name any credential only the human has or failure you cannot fix."
 )
 
 LEFTOVER_REASON = (
@@ -122,6 +167,14 @@ UNCOMMITTED_REASON = (
     "merge it with `shipit` when the merge does not deploy. Review happens on the pull request, "
     "not before the commit. Leave it uncommitted only when the human said so in this thread, "
     "and say where they did."
+)
+
+LEFT_ALONE_REASON = (
+    "You reported leaving a problem unresolved in \"{sentence}\". If the defect is "
+    "in scope and reversible, fix it in this pull request or a follow-up, then verify the fix. "
+    "Leave it only when this thread is read-only, the human told you to leave it, or the fix deploys "
+    "or releases, communicates outside the repository, destroys data you did not create, or needs a "
+    "credential or decision only the human has, and say which."
 )
 
 MERGE_REASON = (
@@ -197,17 +250,25 @@ def last_human_text(event):
     return found
 
 
-def approved_stall(text, human):
-    """Return (grant, stall) when the human approved a production step and the reply stops at it."""
-    grant = next((s for s in re.split(r"(?<=[.?!])\s+|\n", human)
-                  if GRANT.search(s) and PRODUCTION.search(s)), None)
-    if not grant:
-        return None
+def closing_sentences(text):
     prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", prose.strip()) if p.strip()]
-    for sentence in re.split(r"(?<=[.?!])\s+|\n", "\n\n".join(paragraphs[-3:])):
-        if STALL.search(sentence):
-            return grant.strip(), sentence.strip()
+    return [s.strip() for s in re.split(r"(?<=[.?!])\s+|\n", "\n".join(paragraphs[-3:])) if s.strip()]
+
+
+def approved_stall(text, human):
+    """Return (grant, stall) when the human approved a production step and the reply stops at it."""
+    grant = next((s for s in re.split(r"(?<=[.?!])\s+|\n", human.strip())
+                  if GRANT.match(s) and PRODUCTION.search(s) and not WITHHELD.search(s) and not s.endswith("?")), None)
+    if not grant:
+        return None
+    sentences = closing_sentences(text)
+    for i, sentence in enumerate(sentences):
+        if not STALL.search(QUOTED.sub("", sentence)) or PERSONAL_STEP.search(sentence):
+            continue
+        if i and PERSONAL_STEP.search(sentences[i - 1]) and not PRODUCTION.search(sentence):
+            continue
+        return grant.strip(), sentence
     return None
 
 
@@ -261,6 +322,19 @@ def merge_handoff(text):
     return None
 
 
+def left_alone(text):
+    sentences = closing_sentences(text.replace("\u2019", "'"))
+    for i, sentence in enumerate(sentences):
+        if not LEFT_ALONE.search(sentence):
+            continue
+        context = " ".join(sentences[max(i - 1, 0):i + 1])
+        if LEFT_FOR_A_REASON.search(context) or HUMAN_STEP.search(context) or PERSONAL_STEP.search(context):
+            continue
+        if any(not match["resolved"] for match in DEFECT.finditer(context)):
+            return sentence
+    return None
+
+
 def leftover_item(text):
     """Return the first item of a closing to-do list that the agent could still do, or None."""
     prose = re.sub(r"```.*?(?:```|$)", "", text, flags=re.DOTALL)
@@ -286,7 +360,10 @@ def main():
     if event.get("stop_hook_active"):
         return 0
     text = last_assistant_text(event)
-    stalled = approved_stall(text, last_human_text(event))
+    human = last_human_text(event).replace("\u2019", "'")
+    if READ_ONLY.search(human):
+        return 0
+    stalled = approved_stall(text, human)
     if stalled:
         grant, stall = stalled
         json.dump({"decision": "block", "reason": GRANT_REASON.format(grant=grant[:200], stall=stall[:200])}, sys.stdout)
@@ -306,6 +383,10 @@ def main():
     item = leftover_item(text)
     if item:
         json.dump({"decision": "block", "reason": LEFTOVER_REASON.format(item=item[:200])}, sys.stdout)
+        return 0
+    sentence = left_alone(text)
+    if sentence:
+        json.dump({"decision": "block", "reason": LEFT_ALONE_REASON.format(sentence=sentence[:200])}, sys.stdout)
         return 0
     offer = closing_offer(text)
     if offer:

@@ -43,6 +43,12 @@ Read that file before you act. Do not guess at a setting.
   yours to create. Do not hand that work to the human.
 - Leave the human signed in to every dashboard in the shared browser. Sign
   out, clear its cookies, or switch accounts only when they ask.
+- When a step needs a passkey, send the human the direct settings link and
+  the values to enter in their own browser. The T3 browser cannot use passkeys.
+- Leave terms of service, store agreements, and legal declarations for the
+  human to accept. Fill in and check everything around them, and submit a
+  declaration only after the human has confirmed its answers. Production
+  approval alone leaves those decisions with the human.
 - An operational task, such as opening a dashboard session, is a mise task
   under `.config/mise/tasks/`. Build, lint, and test scripts stay where the
   repository keeps them.

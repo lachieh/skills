@@ -22,6 +22,9 @@ nothing. The caller acts on accepted findings.
    range, and source pointers. Avoid large inline payloads.
 5. Resolve assignments through `configure-models`, then run one read-only
    reviewer per configured review provider at the `review` role and `L` size.
+   If a provider is unavailable, run its reviewer on the active provider at
+   the same size. Report the loss of provider independence and continue the
+   review. The caller still applies the usual merge checks.
 6. Require each finding to name an exact location, reachable path, concrete
    consequence, evidence, and optional correction direction.
 7. Have the boss inspect the relevant source and verify every consequential

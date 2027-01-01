@@ -32,6 +32,20 @@ BLOCK = [
     "The scenes are pushed and every test passes. I haven't merged it yet.",
     "Checks are green. It's ready for you to merge.",
     "## Question for you\n\nShould I add the shell fix to the open PR? I'd say yes, since no reviewer has picked it up. It means another automated review. Otherwise it goes out with the next update.",
+    "Released.\n\n**Separate problem:** the release-notes step failed because its model was retired. Future releases will hit the same error. I haven't changed it.",
+    "Tests pass.\n\n**Still slow:** the sitemap took 19 seconds to build and will get slower. This PR doesn't change that.",
+    "The release-notes step fails because its model was retired, and I haven\u2019t changed it.",
+    "The payload parser crashes on empty input and I haven't fixed it.",
+    "The sitemap is still slow.\n\nI haven't changed it.",
+    "The sitemap is still slow. I haven't changed it because this predates my work.",
+    "The alerts are still firing, so I would fix those next.",
+    "There are no errors, but the upload is still broken. I didn't fix it.",
+    "Should I update the TypeScript declarations?",
+    "The type declaration is broken. This PR doesn't change it.",
+    "The failover path is broken. I haven't changed it.",
+    "The parser doesn't handle missing values correctly. I haven't changed it.",
+    "The request timed out. I didn't fix it.",
+    "Upgrades are done.\n\n**Needs your attention:** alerts haven't been reaching Slack because the webhook file is missing. This predates today's work and I didn't change it.",
     "The wording is right, but the colour could mislead. I left it for the next sync. Tell me if you'd rather have it fixed in this PR.\n\nOtherwise there's nothing for you to do. Review takes about two weeks.",
 ]
 
@@ -54,6 +68,27 @@ ALLOW = [
     "All checks passed.\n\n**Next step is yours:** merge #24, which deploys the fixes to production.",
     "The PR is green. Merging it deploys the site, so it's ready for you to merge.",
     "Should I run the production deploy now? I'd say yes. Otherwise it waits for Monday.",
+    "The config was already correct, so I haven't changed it. Tests pass.",
+    "The config has no missing values and no errors. I haven't changed it.",
+    "The sitemap is no longer slow. I haven't changed it.",
+    "No test failures. I didn't change it.",
+    "The error messages read clearly, so I didn't change them.",
+    "The retry on timeout works as intended. I haven't changed it.",
+    "The failover path behaves correctly. I didn't change it.",
+    "The parser handles missing values correctly, so I haven't changed it.",
+    "All errors are fixed. I didn't change it.",
+    "The broken index requires a destructive data wipe. I haven't changed it.",
+    "The sitemap was slow. Caching resolved it.\n\nThe parser is fine. I didn't change it.",
+    "The upstream parser is broken. I haven't changed it.",
+    "The crash is in a third-party library, and I didn't change it.",
+    "Should I submit the store declaration once you confirm its answers?",
+    "## Next steps\n\n- Accept the store agreement.",
+    "The login flow failed only in the old test. I didn't change it because the fix needs a production deploy.",
+    "Fixed the broken import in parser.ts and the tests pass. The config was already correct, so I haven't changed it.",
+    "Added error handling to the upload route. The CLI wrapper already retries, so I didn't change it.",
+    "I can't reproduce the crash you mentioned, so I haven't changed it.",
+    "You said to leave the flaky e2e test alone, so even though it's still failing I haven't changed it.",
+    "The release-notes step fails because its model was retired. Fixing it needs a production deploy of the bot. I haven't changed it.",
 ]
 
 # (last human message, reply): the human approved a production step, so the reply may not stop at it.
@@ -66,12 +101,34 @@ GRANTED = [
      "Staging is verified. We stopped short of production because the earlier approval covered staging only."),
     ("Get it all to production. Nobody is using the app yet.",
      "Merged #12. Which of the staging actions do you authorize?"),
+    ("Go ahead and release to production.",
+     "The agreement is signed. The production deploy needs your approval."),
+    ("I approve the production deploy.", "Production still needs your confirmation."),
+    ("Production release approved.", "The release needs your approval."),
 ]
 
-# The same replies after a message that grants nothing stay allowed.
-NOT_GRANTED = [
+TRANSCRIPT_ALLOW = [
     ("How does the release workflow work?", "Staging is verified. I'll wait for your approval before releasing to production."),
     ("Approve the copy for the landing page.", "Updated the copy. Blocked on you: the production release."),
+    ("Go ahead and release to production.",
+     "The store declaration needs your confirmation of its answers before I submit it."),
+    ("Go ahead and release to production.", "Blocked on you: accept the terms of service in the store."),
+    ("Go ahead and release to production.", "The store agreement needs your approval."),
+    ("Go ahead and release to production.", "The store agreement is pending. I'm waiting on you to sign it."),
+    ("Go ahead and release to production.", "Please confirm the declaration answers. I'm waiting on you."),
+    ("Go ahead and release to production.", "Waiting on you to use the passkey in your browser."),
+    ("This is a read-only review.", "The retry logic swallows the error. This PR doesn't change that."),
+    ("Read-only review. Preserve explicit production approval.",
+     'The test case "The production deploy needs your approval." still blocks.'),
+    ("Read-only review. I approve the production deploy.", "The production deploy needs your approval."),
+    ("Read-only. Check the approval flow.", "The cache is broken. I didn't fix it."),
+    ("Preserve explicit production approval.", "The production deploy needs your approval."),
+    ("How do I approve a production release?", "The deployment needs your approval."),
+    ("I have not approved the production release.", "The release needs your approval."),
+    ("I approve staging, not production.", "The production deploy needs your approval."),
+    ("Go ahead with tests, but don't deploy.", "The production deploy needs your approval."),
+    ("Go ahead and release to production.", 'The test case "The production deploy needs your approval." passed.'),
+    ("Go ahead and release to production.", "The example `The release needs your approval` is covered."),
 ]
 
 
@@ -113,14 +170,14 @@ def main():
     for human, reply in GRANTED:
         if transcript_verdict(human, reply) != "block":
             failures.append(f"should block after a production approval: {reply!r}")
-    for human, reply in NOT_GRANTED:
+    for human, reply in TRANSCRIPT_ALLOW:
         if transcript_verdict(human, reply) != "allow":
-            failures.append(f"should allow without a production approval: {reply!r}")
+            failures.append(f"should allow after {human!r}: {reply!r}")
     if subprocess.run([sys.executable, str(HOOK)], input="not json", capture_output=True, text=True).returncode != 0:
         failures.append("must exit 0 on unreadable input")
     for failure in failures:
         print(failure)
-    print(f"stop-offer: {len(BLOCK) + len(ALLOW) + len(GRANTED) + len(NOT_GRANTED) + 3 - len(failures)} passed, {len(failures)} failed")
+    print(f"stop-offer: {len(BLOCK) + len(ALLOW) + len(GRANTED) + len(TRANSCRIPT_ALLOW) + 3 - len(failures)} passed, {len(failures)} failed")
     return 1 if failures else 0
 
 
