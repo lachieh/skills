@@ -25,6 +25,8 @@ NOT_HUMAN = (
     "Background command", "Update on pull request", "Continue where you left off",
     "Delegated task finished", "The thread you launched", "You are performing a one-time structural survey",
 )
+DELEGATED_NOTICE = re.compile(
+    r'^Delegated task ".*?" \[(?:completed|failed|interrupted)\] in child thread \S+ \([^\n]*?\):', re.S)
 AGENT_BRIEF = re.compile(
     r"^(Context handoff|\"?reply with exactly|You own this task|Act as the \w+ sub-agent|Design and run an eval)"
     r"|\bLachie('s)?\b")
@@ -99,7 +101,7 @@ def digest(row, since, until):
         if message["role"] == "assistant":
             tail = text or tail
             continue
-        if message["role"] != "user" or not text or text.startswith(NOT_HUMAN):
+        if message["role"] != "user" or not text or text.startswith(NOT_HUMAN) or DELEGATED_NOTICE.match(text):
             continue
         if opening and AGENT_BRIEF.search(text):
             return "agent", None
