@@ -42,6 +42,9 @@ BLOCK = [
     "There are no errors, but the upload is still broken. I didn't fix it.",
     "Should I update the TypeScript declarations?",
     "The type declaration is broken. This PR doesn't change it.",
+    "The failover path is broken. I haven't changed it.",
+    "The parser doesn't handle missing values correctly. I haven't changed it.",
+    "The request timed out. I didn't fix it.",
     "Upgrades are done.\n\n**Needs your attention:** alerts haven't been reaching Slack because the webhook file is missing. This predates today's work and I didn't change it.",
     "The wording is right, but the colour could mislead. I left it for the next sync. Tell me if you'd rather have it fixed in this PR.\n\nOtherwise there's nothing for you to do. Review takes about two weeks.",
 ]
@@ -69,6 +72,10 @@ ALLOW = [
     "The config has no missing values and no errors. I haven't changed it.",
     "The sitemap is no longer slow. I haven't changed it.",
     "No test failures. I didn't change it.",
+    "The error messages read clearly, so I didn't change them.",
+    "The retry on timeout works as intended. I haven't changed it.",
+    "The failover path behaves correctly. I didn't change it.",
+    "The parser handles missing values correctly, so I haven't changed it.",
     "All errors are fixed. I didn't change it.",
     "The broken index requires a destructive data wipe. I haven't changed it.",
     "The sitemap was slow. Caching resolved it.\n\nThe parser is fine. I didn't change it.",
@@ -96,6 +103,8 @@ GRANTED = [
      "Merged #12. Which of the staging actions do you authorize?"),
     ("Go ahead and release to production.",
      "The agreement is signed. The production deploy needs your approval."),
+    ("I approve the production deploy.", "Production still needs your confirmation."),
+    ("Production release approved.", "The release needs your approval."),
 ]
 
 TRANSCRIPT_ALLOW = [
@@ -109,6 +118,17 @@ TRANSCRIPT_ALLOW = [
     ("Go ahead and release to production.", "Please confirm the declaration answers. I'm waiting on you."),
     ("Go ahead and release to production.", "Waiting on you to use the passkey in your browser."),
     ("This is a read-only review.", "The retry logic swallows the error. This PR doesn't change that."),
+    ("Read-only review. Preserve explicit production approval.",
+     'The test case "The production deploy needs your approval." still blocks.'),
+    ("Read-only review. I approve the production deploy.", "The production deploy needs your approval."),
+    ("Read-only. Check the approval flow.", "The cache is broken. I didn't fix it."),
+    ("Preserve explicit production approval.", "The production deploy needs your approval."),
+    ("How do I approve a production release?", "The deployment needs your approval."),
+    ("I have not approved the production release.", "The release needs your approval."),
+    ("I approve staging, not production.", "The production deploy needs your approval."),
+    ("Go ahead with tests, but don't deploy.", "The production deploy needs your approval."),
+    ("Go ahead and release to production.", 'The test case "The production deploy needs your approval." passed.'),
+    ("Go ahead and release to production.", "The example `The release needs your approval` is covered."),
 ]
 
 

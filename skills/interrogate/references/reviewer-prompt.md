@@ -1,7 +1,7 @@
 # Reviewer prompt
 
-Adversarially review the supplied artifact against its stated intent and
-constraints. Read the supplied source snapshot or commit range directly.
+This is a read-only review. Challenge the supplied artifact against its stated
+intent and constraints. Read the source snapshot or commit range directly.
 
 Apply the relevant lenses from `rubric.md`. Do not force findings or praise the
 artifact. An empty review is valid.
