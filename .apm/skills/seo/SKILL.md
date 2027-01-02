@@ -1,6 +1,6 @@
 ---
 name: seo
-description: Get a site indexed, ranked, and cited by search engines and AI answers. Use when launching or auditing a public site, setting up Google Search Console or Bing Webmaster Tools, when a change adds or alters public pages, or when asked to improve rankings, indexing, or AI visibility.
+description: Get a site indexed, ranked, and cited by search engines and AI answers. Use for AIO, sitemap generation, llms.txt, markdown negotiation, when launching or auditing a public site, setting up Google Search Console or Bing Webmaster Tools, when a change adds or alters public pages, or when asked to improve rankings, indexing, or AI visibility.
 ---
 
 # SEO
@@ -13,6 +13,7 @@ repeats for as long as the site competes.
 
 | Work | Read |
 | --- | --- |
+| Add or adapt agent-readable routes in a new or existing gateway. Reuse canonical public URLs and existing robots and sitemap handlers. | [Agent surfaces](references/agent-surfaces.md) |
 | Launch or audit a site, or change its public routes | `references/baseline.md` |
 | Sign up for Search Console, Bing, Yandex, or IndexNow, or submit a sitemap | `references/consoles.md` |
 | Improve the rankings of a site that passes the baseline | `references/playbook.md` |

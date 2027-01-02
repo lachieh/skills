@@ -302,6 +302,17 @@ async function handleRequest(
     body: hasBody ? (Readable.toWeb(request) as unknown as ReadableStream) : undefined,
     duplex: 'half',
   } as RequestInit);
+  // [module: MCP door]
+  if (url.pathname === '/oauth/login' || url.pathname === '/oauth/consent') {
+    const page = await app.fetch(webRequest);
+    const headers = new Headers(page.headers);
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Referrer-Policy', 'no-referrer');
+    headers.append('Content-Security-Policy', "frame-ancestors 'none'");
+    headers.set('X-Robots-Tag', 'noindex');
+    await respondWithWeb(response, new Response(page.body, { status: page.status, headers }));
+    return;
+  }
   if (await serveAsset(request, response, url.pathname)) return;
   if (await serveUploadedMedia(request, response, url.pathname)) return;
   if (await servePublicFile(request, response, url.pathname)) return;
@@ -360,9 +371,12 @@ async function handleRequest(
     return;
   }
 
-  // [module: MCP door] RFC 9728 protected-resource metadata is served by the mcp plugin off the
-  // root well-known path, so MCP clients can discover the /mcp resource.
-  if (url.pathname === '/.well-known/oauth-protected-resource') {
+  // [module: OAuth authorization server]
+  if (
+    url.pathname === '/.well-known/oauth-protected-resource' ||
+    url.pathname === '/.well-known/oauth-protected-resource/mcp' ||
+    url.pathname === '/.well-known/oauth-authorization-server/api/auth'
+  ) {
     await respondWithWeb(response, await getBetterAuthRequestHandler(runSourceEffect)(webRequest));
     return;
   }

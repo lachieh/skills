@@ -54,7 +54,7 @@ Which steps apply to an existing repository:
   then rerun `check-ignore`. Do not run setup until it succeeds.
 
 - **3, secrets.** Applies in full, through "Adopting an existing project" in
-  `secrets-and-agent-access.md`.
+  `../../project-vault/references/secrets-and-agent-access.md`.
 - **4 to 7, packages, server, modules, tests.** Survey them and keep the
   application as built. Add a module only when the plan lists it as in.
 - **8, verification skill.** Applies. Create it when
@@ -85,11 +85,11 @@ Rules for the verdicts:
   it. Still report a risk in what is kept, such as a database with no copy
   off the server.
 - **Hosting moves to the skill's default** (Coolify on the existing VPS behind
-  the Cloudflare Tunnel, as in `hosting.md`) unless the human excluded hosting.
+  the Cloudflare Tunnel, as in `../../project-operations/references/hosting.md`) unless the human excluded hosting.
   An older document in the repository that recommends another host does not
   override the skill. Correct or delete that document in the same change.
 - **The vault is renamed, not kept**, and every reference to it changes in
-  the same pull request. See `secrets-and-agent-access.md`.
+  the same pull request. See `../../project-vault/references/secrets-and-agent-access.md`.
 - **What the alignment replaces is removed in the same change.** Apply
   `principle-finish-the-migration` to every hostname, secret, and workflow the
   alignment replaces. Check its consumers first: the repository, the GitHub
@@ -118,7 +118,7 @@ completion line as the check.
 
 - When step 3 renames the vault or replaces the service account, ship step 3
   first as its own pull request, in the order "Adopting an existing project"
-  in `secrets-and-agent-access.md` gives. The rename and every reference to
+  in `../../project-vault/references/secrets-and-agent-access.md` gives. The rename and every reference to
   the vault land together, so `main` never reads a vault name that no longer
   exists.
 - Put the remaining rows on a second branch and open its pull request as
@@ -142,5 +142,15 @@ routes.
   when a read made after your last write shows them.
 - Coolify proxy: add or edit only this project's file under Dynamic
   Configurations. The one exception is rotating a private key that reached
-  your output, as part 2 of `hosting.md` requires.
+  your output, as part 2 of `../../project-operations/references/hosting.md` requires.
 - Browser: work in a window or tab this run opened. Leave the others alone.
+
+
+## Migrating device-only MCP installations
+
+When moving to `mcp-server`, identify the old managed `<cookie>-mcp` row
+by its client ID and device-only grant configuration. Move its callers to
+PKCE first. In a forward migration disable that client, revoke its refresh
+tokens and remove its resource links. Leave the CLI, dynamically registered
+clients and their grants intact. Verify that the old ID cannot obtain a
+device code, the CLI still signs in and remote clients can refresh.
