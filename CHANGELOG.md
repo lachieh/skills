@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.21.0
+
+### Minor Changes
+
+- 8a92569: Add Database Deslop and its extension packs for SQL design and review. The database-workflow skill selects packs for Drizzle, SQLite, D1 and Postgres.
+
 ## 0.20.0
 
 ### Minor Changes
