@@ -13,6 +13,13 @@ The build installs the package from a copy holding only `apm.yml`, `apm.lock.yam
 and `.apm/`, then generates shared `skills/`, Claude `agents/`, the Claude, Codex,
 and Cursor plugin manifests, both marketplaces, and the OpenCode / Pi package
 metadata at the root.
+
+The build runs `apm install --frozen` in that copy. The entry under
+`dependencies.apm` in `apm.yml` tracks Database Deslop. APM records its
+commit and content hash in `apm.lock.yaml`. When the lock changes, regenerate
+`skills/` with the sync command below. Keep local guidance in
+`.apm/skills/database-workflow/` so the upstream files stay unchanged.
+
 Installing from the repository root would let APM read the generated `skills/`
 instead of `.apm/skills/`, and the drift check would compare the output with
 itself. OpenCode uses the small adapter in `scripts/templates/opencode.js`;

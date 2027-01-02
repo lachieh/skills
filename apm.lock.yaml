@@ -1,4 +1,13 @@
 lockfile_version: '1'
-apm_version: 0.30.0
-dependencies: []
+apm_version: 0.33.0
+dependencies:
+- repo_url: reylosql/database-deslop
+  name: database-deslop
+  host: github.com
+  resolved_commit: d79d5ceb0a00e710ef14632f2f11011355267879
+  version: unknown
+  virtual_path: skills/database-deslop
+  is_virtual: true
+  package_type: claude_skill
+  content_hash: sha256:3e5dac0f99d1ceba5d402612813975714f2914a60110d8853f04cd39d3787d69
 deployments: []

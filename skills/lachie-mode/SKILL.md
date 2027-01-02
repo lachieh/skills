@@ -94,6 +94,7 @@ Use the procedure that owns the work rather than restating it here.
 - Run a live session with `working-session` when the human wants to watch the
   running app and request changes as they go.
 - Move work to a new thread with `handoff`.
+- Design or review SQL schemas, migrations and queries with `database-workflow`, which loads `database-deslop`.
 - Build React forms and manage cached or live server data with `forms-and-data`.
 - Add or adapt Better Auth cookie sessions, sign-in forms, session guards and database-backed rate limits in a TypeScript application with `authentication`.
 - Add or repair a remote Streamable HTTP MCP server, OAuth discovery, dynamic client registration, PKCE login and consent, or resource-bound JWTs for MCP and CLI clients with `mcp-server`.

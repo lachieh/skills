@@ -26,7 +26,7 @@ def run(*args, cwd, env):
 
 def verify(output):
     opencode = run("mise", "which", "opencode", cwd=ROOT, env=os.environ).strip()
-    skills = ROOT / ".apm/skills"
+    skills = ROOT / "skills"
     expected = {p.parent.name for p in skills.glob("*/SKILL.md")}
     agent_body = (ROOT / ".apm/agents/lachie.agent.md").read_text().split("---", 2)[2].strip()
     for directory in (output / "skills",):

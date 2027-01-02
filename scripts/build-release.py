@@ -53,17 +53,11 @@ def build(output, tag=None):
         for entry in ("apm.yml", "apm.lock.yaml"):
             shutil.copyfile(ROOT / entry, source / entry)
         shutil.copytree(ROOT / ".apm", source / ".apm")
-        consumer = scratch / "consumer"
-        consumer.mkdir()
-        (consumer / "apm.yml").write_text("name: release-build\nversion: 0.0.0\ndependencies:\n  apm: []\n")
-        subprocess.run(["apm", "install", str(source), "--target", "claude,opencode"], cwd=consumer, check=True)
-        staging = scratch / "staging"
-        shutil.copytree(consumer / ".agents/skills", staging / ".apm/skills")
-        shutil.copytree(consumer / ".claude/agents", staging / ".apm/agents")
-        (staging / "apm.yml").write_text(yaml.safe_dump(manifest, sort_keys=False))
-        shutil.copyfile(ROOT / "apm.lock.yaml", staging / "apm.lock.yaml")
-        subprocess.run(["apm", "pack", "--format", "claude-plugin", "--archive", "--marketplace=claude,codex"], cwd=staging, check=True)
-        archive, = (staging / "build").glob("*.zip")
+        subprocess.run(["apm", "install", "--frozen", "--target", "claude,opencode"], cwd=source, check=True)
+        shutil.rmtree(source / ".apm/agents")
+        shutil.copytree(source / ".claude/agents", source / ".apm/agents")
+        subprocess.run(["apm", "pack", "--format", "claude-plugin", "--archive", "--marketplace=claude,codex"], cwd=source, check=True)
+        archive, = (source / "build").glob("*.zip")
         with zipfile.ZipFile(archive) as bundle:
             bundle.extractall(scratch / "extracted")
         packed, = (scratch / "extracted").iterdir()
@@ -79,12 +73,12 @@ def build(output, tag=None):
             cursor["category"] = package["category"]
         write_json(output / ".cursor-plugin/plugin.json", selected(cursor, CURSOR_FIELDS))
         (output / ".agents/plugins").mkdir(parents=True)
-        shutil.copyfile(staging / ".agents/plugins/marketplace.json", output / ".agents/plugins/marketplace.json")
-        claude_catalog = json.loads((staging / ".claude-plugin/marketplace.json").read_text())
+        shutil.copyfile(source / ".agents/plugins/marketplace.json", output / ".agents/plugins/marketplace.json")
+        claude_catalog = json.loads((source / ".claude-plugin/marketplace.json").read_text())
         for entry in claude_catalog["plugins"]:
             entry.pop("version", None)
         write_json(output / ".claude-plugin/marketplace.json", claude_catalog)
-        _, header, body = (consumer / ".opencode/agents/lachie.md").read_text().split("---", 2)
+        _, header, body = (source / ".opencode/agents/lachie.md").read_text().split("---", 2)
         agent = yaml.safe_load(header)
         write_json(output / "agent.json", {"name": agent["name"], "description": agent["description"], "system": body.strip()})
         skills = []

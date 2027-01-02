@@ -150,6 +150,8 @@ Run `project-vault` (`../project-vault/SKILL.md`) and meet its completion line.
 
 ### 4. Build the shared packages
 
+Run `database-workflow` (`../database-workflow/SKILL.md`) before the first migration.
+
 Read the package sections of
 [`references/application.md`](references/application.md). Create `packages/db`
 from `templates/packages/db/` with one table, its first generated migration,
