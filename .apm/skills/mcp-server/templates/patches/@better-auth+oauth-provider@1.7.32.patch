@@ -1,0 +1,20 @@
+diff --git a/dist/authorize-CLD6hoUb.mjs b/dist/authorize-CLD6hoUb.mjs
+--- a/dist/authorize-CLD6hoUb.mjs
++++ b/dist/authorize-CLD6hoUb.mjs
+@@ -5332 +5332 @@
+-function validateClientRedirectUri(redirectUri, applicationType, opts) {
++function validateClientRedirectUri(redirectUri, applicationType, opts, publicRegistration) {
+@@ -5343 +5343,2 @@
+-	const isRedirectLoopback = isLoopbackIP(url.hostname) || url.hostname === "localhost";
++	const isRedirectLoopback = isLoopbackIP(url.hostname) || url.hostname === "localhost";
++	if (isHttps && isRedirectLoopback && publicRegistration && opts.allowPublicHttpsLoopback) return;
+@@ -5425 +5426 @@
+-	for (const uri of clientWithDefaults.redirect_uris ?? []) validateClientRedirectUri(uri, applicationType ?? (isClientMetadataDocument ? "native" : "web"), opts);
++	for (const uri of clientWithDefaults.redirect_uris ?? []) validateClientRedirectUri(uri, applicationType ?? (isClientMetadataDocument ? "native" : "web"), opts, settings?.registrationSource === "dynamic" && tokenEndpointAuthMethod === "none");
+diff --git a/dist/oauth-1pvuT81v.d.mts b/dist/oauth-1pvuT81v.d.mts
+--- a/dist/oauth-1pvuT81v.d.mts
++++ b/dist/oauth-1pvuT81v.d.mts
+@@ -1589 +1589,2 @@
+-  clientRegistrationDefaultApplicationType?: "web" | "native" | "infer";
++  clientRegistrationDefaultApplicationType?: "web" | "native" | "infer";
++  allowPublicHttpsLoopback?: boolean;

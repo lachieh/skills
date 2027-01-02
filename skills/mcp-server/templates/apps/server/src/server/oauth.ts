@@ -66,6 +66,7 @@ export function oauthPlugins(database: DatabaseClient, origin: string) {
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
       clientRegistrationDefaultApplicationType: 'infer',
+      allowPublicHttpsLoopback: true,
       clientRegistrationRequirePKCE: true,
       clientRegistrationDefaultScopes: ['mcp', 'offline_access'],
       clientRegistrationAllowedScopes: mcpRegistrationScopes,
