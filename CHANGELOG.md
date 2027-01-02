@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.21.1
+
+### Patch Changes
+
+- f26e1c2: Accept public MCP clients across vendors with HTTPS, loopback HTTP and native callbacks. Verify exact redirect matching with the RFC 8252 loopback port exception.
+
 ## 0.21.0
 
 ### Minor Changes
