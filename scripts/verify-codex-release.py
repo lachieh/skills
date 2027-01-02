@@ -27,12 +27,12 @@ def verify(marketplace):
     catalog = json.loads((marketplace / ".agents/plugins/marketplace.json").read_text())
     if catalog["plugins"][0]["source"] != {"source": "local", "path": "./"}:
         raise RuntimeError("Marketplace does not point to the release plugin")
-    sources = {p.relative_to(ROOT / ".apm/skills"): p.read_bytes()
-               for p in (ROOT / ".apm/skills").rglob("*") if p.is_file()}
+    sources = {p.relative_to(ROOT / "skills"): p.read_bytes()
+               for p in (ROOT / "skills").rglob("*") if p.is_file()}
     packaged = {p.relative_to(plugin / "skills"): p.read_bytes()
                 for p in (plugin / "skills").rglob("*") if p.is_file()}
     if packaged != sources:
-        raise RuntimeError("Released skills differ from canonical APM source")
+        raise RuntimeError("Released skills differ from generated package")
     with tempfile.TemporaryDirectory(prefix="lachie-plugin-update-") as temp:
         scratch = Path(temp)
         remote = scratch / "remote"

@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import tomllib
@@ -85,7 +86,22 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lachie-package-") as temp:
         scratch = Path(temp)
         output = scratch / "packed"
-        run("apm", "pack", "--archive", "--marketplace=none", "--output", str(output))
+        source = scratch / "source"
+        shutil.copytree(ROOT / ".apm", source / ".apm")
+        for entry in ("apm.yml", "apm.lock.yaml"):
+            shutil.copyfile(ROOT / entry, source / entry)
+        run("apm", "install", "--frozen", "--target", "claude,codex,opencode", cwd=source)
+        upstream = source / ".claude/skills/database-deslop"
+        if "database-deslop" in skill_names or not (upstream / "SKILL.md").is_file():
+            raise RuntimeError("Expected database-deslop only from the locked dependency")
+        skill_names.add("database-deslop")
+        for path in upstream.rglob("*"):
+            if path.is_file():
+                relative = path.relative_to(upstream.parent)
+                source_files[relative] = path.read_bytes()
+                if (ROOT / "skills" / relative).read_bytes() != source_files[relative]:
+                    raise RuntimeError(f"Generated dependency differs from lock: {relative}")
+        run("apm", "pack", "--archive", "--marketplace=none", "--output", str(output), cwd=source)
         archives = list(output.glob("*.zip"))
         if len(archives) != 1:
             raise RuntimeError("Expected exactly one packed ZIP")
@@ -104,13 +120,7 @@ def main():
             if actual != expected:
                 raise RuntimeError(f"Unexpected package contents: {actual ^ expected}")
 
-        consumer = scratch / "consumer"
-        consumer.mkdir()
-        (consumer / "apm.yml").write_text(
-            "name: verify-lachie\nversion: 0.0.0\ndependencies:\n  apm: []\n"
-        )
-        run("apm", "install", str(ROOT), "--target", "codex,opencode", cwd=consumer)
-        deployed = consumer / ".agents/skills"
+        deployed = source / ".agents/skills"
         for relative, content in source_files.items():
             if (deployed / relative).read_bytes() != content:
                 raise RuntimeError(f"Installed skill differs from source: {relative}")
@@ -118,18 +128,17 @@ def main():
             raise RuntimeError("Installed skill inventory differs from source")
 
         source_body = agent.read_text().split("---", 2)[2].strip()
-        codex = tomllib.loads((consumer / ".codex/agents/lachie.toml").read_text())
+        codex = tomllib.loads((source / ".codex/agents/lachie.toml").read_text())
         if codex["name"] != "lachie" or codex["developer_instructions"].strip() != source_body:
             raise RuntimeError("Codex agent translation differs from source")
-        if (consumer / ".opencode/agents/lachie.md").read_bytes() != agent.read_bytes():
+        if (source / ".opencode/agents/lachie.md").read_bytes() != agent.read_bytes():
             raise RuntimeError("OpenCode agent differs from source")
-        if len(list((consumer / ".codex/agents").iterdir())) != 1:
+        if len(list((source / ".codex/agents").iterdir())) != 1:
             raise RuntimeError("Unexpected Codex agent artifacts")
-        if len(list((consumer / ".opencode/agents").iterdir())) != 1:
+        if len(list((source / ".opencode/agents").iterdir())) != 1:
             raise RuntimeError("Unexpected OpenCode agent artifacts")
 
-        run("apm", "view", f"_local/{ROOT.name}", cwd=consumer)
-        run("apm", "audit", cwd=consumer)
+        run("apm", "audit", cwd=source)
 
     print(f"Verified {len(skill_names)} skills, {len(source_files)} resources, and both agent projections.")
 
