@@ -1,7 +1,7 @@
 # OAuth authorization server
 
 Use Better Auth, `@better-auth/oauth-provider` and `@better-auth/mcp` at
-matching versions (tested with 1.7.32). The MCP plugin includes the OAuth
+matching versions. For 1.7.32 apply the [registration patch](#better-auth-1732) before installation. The MCP plugin includes the OAuth
 provider. Use one issuer at `<origin>/api/auth` and one resource at
 `<origin>/mcp`. All paths below are relative to the app's public origin.
 
@@ -38,9 +38,30 @@ provider. Use one issuer at `<origin>/api/auth` and one resource at
 
 ## Remote MCP clients
 
-Default to RFC 7591 registration at `/api/auth/oauth2/register` with public
-authentication method `none`, exact registered redirect URIs, authorization
-code, S256 PKCE and refresh. The database limiter allows five registration
+RFC 7591 registration at `/api/auth/oauth2/register` **MUST accept any public
+client** using `token_endpoint_auth_method: "none"` and valid metadata.
+Accept all of these redirect URI forms without prior vendor registration.
+
+- Any absolute HTTPS callback, including arbitrary domains and ports.
+- HTTP on exactly `localhost`, `127.0.0.1` or `[::1]` on any port, including
+  `http://localhost:8787/callback`. Reject HTTP elsewhere.
+- Native private-use schemes such as `org.example.app:/oauth/callback` and
+  `myapp://auth/oauth/callback`.
+
+Keep `clientRegistrationDefaultApplicationType: 'infer'` so clients that omit
+`application_type` can register native callbacks. Reject credentials,
+fragments and reserved schemes. At authorization require an exact registered
+URI. The only exception is the port of an HTTP loopback callback (RFC 8252
+§7.3). The host, path and query must still match. At code exchange require
+the exact URI used at authorization, including the chosen port.
+
+**Common mistake: vendor-specific redirect allowlist.** Filtering callbacks
+by a known provider's domains or paths locks out other clients. Never add a
+vendor allowlist or a blanket redirect approval hook. Keep S256 PKCE, show
+the client and actual redirect on the consent page, and retain the provider's
+registered URI comparison.
+
+The database limiter allows five registration
 attempts per address per minute. Keep it enabled outside isolated tests.
 Registration grants no operator privileges. Default to read and offline
 access. Request `mcp:write` explicitly for mutations.
@@ -49,6 +70,30 @@ Send the RFC 8707 resource on authorization, token exchange and refresh.
 Request `offline_access` to obtain a refresh token. Verify access JWTs against
 the issuer's JWKS and require the exact resource audience. Keep the account
 authorization guard in each application operation.
+
+### Better Auth 1.7.32
+
+The stock provider rejects HTTPS loopback at registration even with
+`infer`. Pin `better-auth`, `@better-auth/mcp` and `@better-auth/oauth-provider`
+to `1.7.32`. Copy `templates/patches/` to the workspace root. Merge this
+entry into the root `package.json` for Nub and commit the patch and updated
+lockfile after `nub install`.
+
+```json
+{
+  "pnpm": {
+    "patchedDependencies": {
+      "@better-auth/oauth-provider@1.7.32": "patches/@better-auth+oauth-provider@1.7.32.patch"
+    }
+  }
+}
+```
+
+The patch adds `allowPublicHttpsLoopback` for dynamic public registration
+only. It leaves authorization and token matching unchanged. On an existing
+repo use its package manager's patch mechanism. When upgrading, rerun the
+callback tests against the new provider. Remove the patch and option once
+all cases pass without them.
 
 ## First-party CLI
 
@@ -71,7 +116,10 @@ with Vitest and `jose`. Require discovery to return an authorization endpoint,
 registration endpoint, `response_types_supported: ["code"]` and
 `code_challenge_methods_supported: ["S256"]`. Register, authorize, sign in,
 consent, exchange the code, rebuild the provider, refresh and list tools
-using the refreshed JWT. Confirm registration throttles across instances
+using the refreshed JWT. Run that flow for arbitrary HTTPS, HTTPS loopback,
+all three HTTP loopback hosts with changed ports, and native schemes. Verify
+that changing a path or HTTPS port fails and non-loopback HTTP cannot
+register. Confirm registration throttles across instances
 and the CLI still obtains a resource-bound JWT. In a browser exercise
 Allow and Deny, verify the page security headers and state at the registered callback and confirm denial
 returns no code.

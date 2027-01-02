@@ -6,17 +6,26 @@ import { cliOAuthClientId } from '<scope>/device-grant';
 import { createMcpFetchHandler } from '<scope>/mcp';
 import { toNodeHandler } from 'better-auth/node';
 import { decodeJwt } from 'jose';
-import { expect, it } from 'vitest';
+import { expect, it, type TestContext } from 'vitest';
 
 import { openMigratedDatabase } from '../testing/migrated-database';
 import { authorizationRequest } from '../features/oauth/authorization';
 import { createBetterAuth } from './auth';
 
-const redirectUri = 'https://client.example/callback';
+const callbacks = [
+  ['https://unrelated.example:9443/oauth/finish', 'https://unrelated.example:9443/oauth/finish'],
+  ['http://localhost:8787/callback', 'http://localhost:49152/callback'],
+  ['http://127.0.0.1:9000/callback', 'http://127.0.0.1:49153/callback'],
+  ['http://[::1]:8787/callback', 'http://[::1]:49154/callback'],
+  ['org.example.app:/oauth/callback', 'org.example.app:/oauth/callback'],
+  ['myapp://auth/oauth/callback', 'myapp://auth/oauth/callback'],
+  ['https://localhost:8443/callback', 'https://localhost:8443/callback'],
+] as const;
+
 const registration = {
   client_name: 'Remote client',
   token_endpoint_auth_method: 'none',
-  redirect_uris: [redirectUri],
+  redirect_uris: ['https://client.example/callback'],
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
 };
@@ -29,9 +38,12 @@ function json(body: unknown) {
   };
 }
 
-it('authorizes a registered public client and lists tools after a refresh', async ({
-  onTestFinished,
-}) => {
+it.for(callbacks)('authorizes %s at %s and lists tools after refresh', runAuthorization);
+
+async function runAuthorization(
+  [registeredUri, redirectUri]: (typeof callbacks)[number],
+  { onTestFinished }: TestContext,
+) {
   const { database, close } = openMigratedDatabase();
   const server = createServer();
   onTestFinished(() => {
@@ -72,9 +84,13 @@ it('authorizes a registered public client and lists tools after a refresh', asyn
     resource,
     authorization_servers: [metadata.issuer],
   });
-  const registered = await request(metadata.registration_endpoint, json(registration));
+  const registered = await request(
+    metadata.registration_endpoint,
+    json({ ...registration, redirect_uris: [registeredUri] }),
+  );
   expect(registered.status).toBe(201);
   const client = await read(registered);
+  expect(client.redirect_uris).toEqual([registeredUri]);
   expect(client.client_secret).toBeUndefined();
   expect(client.scope.split(' ')).not.toContain('cli:read');
   auth = start();
@@ -91,6 +107,19 @@ it('authorizes a registered public client and lists tools after a refresh', asyn
     code_challenge_method: 'S256',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
   });
+  const mismatch = new URLSearchParams(query);
+  const other = new URL(redirectUri);
+  if (other.protocol === 'https:') other.port = '7000';
+  else other.pathname = '/different';
+  mismatch.set('redirect_uri', other.href);
+  const rejected = await request(metadata.authorization_endpoint + '?' + mismatch, {
+    headers: { accept: 'text/html' },
+  });
+  const failure = new URL(rejected.headers.get('location') ?? '', origin);
+  expect(failure.origin).toBe(origin);
+  expect(failure.searchParams.has('error')).toBe(true);
+  expect(failure.searchParams.has('code')).toBe(false);
+
   const missingPkce = new URLSearchParams(query);
   missingPkce.delete('code_challenge');
   missingPkce.delete('code_challenge_method');
@@ -114,12 +143,14 @@ it('authorizes a registered public client and lists tools after a refresh', asyn
     .join('; ');
   const consent = new URL((await read(signedIn)).url, origin);
   expect(consent.pathname).toBe('/oauth/consent');
+  expect(consent.searchParams.get('client_id')).toBe(client.client_id);
+  expect(consent.searchParams.get('redirect_uri')).toBe(redirectUri);
   const approve = authorizationRequest({ accept: true }, consent.href);
   approve.headers.set('origin', origin);
   approve.headers.set('cookie', cookie);
   const approved = await read(await auth.handler(approve));
   const callback = new URL(approved.url);
-  expect(callback.origin + callback.pathname).toBe(redirectUri);
+  expect(callback.href.split('?')[0]).toBe(redirectUri);
   expect(callback.searchParams.get('state')).toBe('return-to-client');
   const code = callback.searchParams.get('code');
   if (!code) throw new Error('Missing authorization code');
@@ -148,7 +179,7 @@ it('authorizes a registered public client and lists tools after a refresh', asyn
     return new URL(response.headers.get('location') ?? '', origin);
   }
   const repeat = await authorizeAgain('mcp offline_access');
-  expect(repeat.origin + repeat.pathname).toBe(redirectUri);
+  expect(repeat.href.split('?')[0]).toBe(redirectUri);
   expect(repeat.searchParams.has('code')).toBe(true);
   const expanded = await authorizeAgain('mcp mcp:write offline_access');
   expect(expanded.pathname).toBe('/oauth/consent');
@@ -198,7 +229,7 @@ it('authorizes a registered public client and lists tools after a refresh', asyn
       )
     : await response.json();
   expect(result.result.tools).toMatchObject([{ name: 'status' }]);
-});
+}
 
 it('shares the registration budget across auth instances and rejects private clients', async ({
   onTestFinished,
@@ -221,7 +252,10 @@ it('shares the registration budget across auth instances and rejects private cli
   expect(
     await register({ ...registration, token_endpoint_auth_method: 'client_secret_basic' }),
   ).toBe(400);
-  for (let i = 0; i < 4; i++) expect(await register(registration)).toBe(201);
+  expect(
+    await register({ ...registration, redirect_uris: ['http://client.example/callback'] }),
+  ).toBe(400);
+  for (let i = 0; i < 3; i++) expect(await register(registration)).toBe(201);
   expect(await register(registration)).toBe(429);
 });
 
