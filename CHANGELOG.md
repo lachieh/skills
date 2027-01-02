@@ -1,5 +1,11 @@
 # lachie-skills
 
+## 0.19.7
+
+### Patch Changes
+
+- 64e1322: Dream now keeps human replies after provider handoffs, skips automated notices and counts messages copied into thread forks only once.
+
 ## 0.19.6
 
 ### Patch Changes
