@@ -9,6 +9,7 @@ Exit codes: 0 digest written, 1 the run does not hold the lock, 3 nothing to do 
 4 another dream holds the lock.
 """
 import argparse, concurrent.futures as cf, datetime as dt, json, os, re, shutil, subprocess, sys, tempfile, time, uuid
+from graphlib import TopologicalSorter
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "lachie", "dream")
 LOCK = os.path.join(STATE, "lock")
@@ -24,9 +25,17 @@ NOT_HUMAN = (
     "<subagent_notification", "<permissions", "[T3 Code", "Delegated task node:",
     "Background command", "Update on pull request", "Continue where you left off",
     "Delegated task finished", "The thread you launched", "You are performing a one-time structural survey",
+    "Note: Stop on this thread also stopped these delegated tasks before they finished.",
 )
 DELEGATED_NOTICE = re.compile(
-    r'^Delegated task ".*?" \[(?:completed|failed|interrupted)\] in child thread \S+ \([^\n]*?\):', re.S)
+    r'^Delegated task ".*?" \[(?:completed|failed|interrupted)\] in child thread \S+ \([^\n]*?\)'
+    r'(?::|\. Use task_status with taskId \S+ to read the result\.)', re.S)
+T3_NOTICE = re.compile(
+    r"^(?:Context handoff \([^\n)]+\):\nProvider context handoff\. Thread: \S+\."
+    r"|\[Historical \w+; \w+; (?:thread=[^;\]\n]+|same thread and run)(?:; [^\]\n]+)?\](?:\n|$)"
+    r"|Pull request #\d+ \(https?://[^\s)]+\) was "
+    r"(?:merged into [^\n]+|closed without merging), "
+    r"so T3 Code stopped watching it\.)")
 AGENT_BRIEF = re.compile(
     r"^(Context handoff|\"?reply with exactly|You own this task|Act as the \w+ sub-agent|Design and run an eval)"
     r"|\bLachie('s)?\b")
@@ -101,7 +110,8 @@ def digest(row, since, until):
         if message["role"] == "assistant":
             tail = text or tail
             continue
-        if message["role"] != "user" or not text or text.startswith(NOT_HUMAN) or DELEGATED_NOTICE.match(text):
+        if (message["role"] != "user" or not text or text.startswith(NOT_HUMAN)
+                or DELEGATED_NOTICE.match(text) or T3_NOTICE.match(text)):
             continue
         if opening and AGENT_BRIEF.search(text):
             return "agent", None
@@ -114,6 +124,7 @@ def digest(row, since, until):
         if not text or text.lower() in FILLER or SLASH_COMMAND.match(text):
             continue
         turns.append({
+            "_identity": (message["timestamp"], text),
             "agent_before": tail[-700:],
             "human": text[:3000],
             "emphasis": bool(EMPHASIS.search(text) or QUOTE.search(text)),
@@ -175,6 +186,30 @@ def start(args):
         raise
 
 
+def unique_threads(rows, results):
+    candidates = {row["atuin_id"]: (row, thread)
+                  for row, (kind, thread) in zip(rows, results) if kind == "human"}
+    order = TopologicalSorter()
+    for identifier in sorted(candidates):
+        row, _ = candidates[identifier]
+        order.add(identifier)
+        for ancestor in (row.get("parent_atuin_id"), row.get("root_atuin_id")):
+            if ancestor in candidates and ancestor != identifier:
+                order.add(identifier, ancestor)
+
+    owners = {}
+    for identifier in order.static_order():
+        row, thread = candidates[identifier]
+        root = row.get("root_atuin_id") or row.get("parent_atuin_id") or identifier
+        turns = []
+        for turn in thread["turns"]:
+            key = (root, turn.pop("_identity"))
+            if owners.setdefault(key, identifier) == identifier:
+                turns.append(turn)
+        if turns:
+            yield {**thread, "turns": turns}
+
+
 def gather(run, since, until, force):
     listed = subprocess.run(["atuin", "threads", "list", "--since", run["since"], "--exclude-subagents",
                              "--style", "ndjson", "--limit", "100000"],
@@ -183,7 +218,7 @@ def gather(run, since, until, force):
     rows = [r for r in rows if not any(p in (r.get("cwd") or "") for p in PRIVATE_DIRS)]
     with cf.ThreadPoolExecutor(12) as pool:
         results = list(pool.map(lambda r: digest(r, since, until), rows))
-    threads = [value for kind, value in results if kind == "human"]
+    threads = list(unique_threads(rows, results))
     unread = [value for kind, value in results if kind == "unread"]
     if len(threads) < MIN_THREADS and not unread and not force:
         release(run)
