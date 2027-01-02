@@ -99,8 +99,12 @@ def main():
             if path.is_file():
                 relative = path.relative_to(upstream.parent)
                 source_files[relative] = path.read_bytes()
-                if (ROOT / "skills" / relative).read_bytes() != source_files[relative]:
-                    raise RuntimeError(f"Generated dependency differs from lock: {relative}")
+        generated = ROOT / "skills"
+        files = {p.relative_to(generated): p.read_bytes() for p in generated.rglob("*") if p.is_file()}
+        if files != source_files:
+            changed = sorted(str(p) for p in files.keys() | source_files.keys() if files.get(p) != source_files.get(p))
+            raise RuntimeError(f"Generated skills differ from source or locked dependencies: {changed}")
+
         run("apm", "pack", "--archive", "--marketplace=none", "--output", str(output), cwd=source)
         archives = list(output.glob("*.zip"))
         if len(archives) != 1:
