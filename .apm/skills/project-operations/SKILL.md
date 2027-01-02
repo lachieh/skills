@@ -7,7 +7,7 @@ description: Operate a project that already follows the bootstrap architecture, 
 
 Day-two work on a project that already follows the bootstrap architecture:
 its secrets, its hosting, and the dashboards that have no API. The detail is
-in two reference files of the sibling `project-bootstrap` skill. This file
+in the hosting reference here and the sibling `project-vault` skill. This file
 holds the rules to keep in mind and says which file answers which question.
 Read that file before you act. Do not guess at a setting.
 
@@ -58,7 +58,11 @@ Read that file before you act. Do not guess at a setting.
 
 ## Where the detail is
 
-`../project-bootstrap/references/secrets-and-agent-access.md` answers:
+For initial setup or replacement use `project-vault` (`../project-vault/SKILL.md`).
+For a single item use `op-write-item` when available. Keep the two-vault
+access boundary and item naming rules above.
+
+`../project-vault/references/secrets-and-agent-access.md` answers:
 
 - which items the shared vault holds, and what each token can do;
 - how a machine or a worktree gets the service-account token, and how to
@@ -68,7 +72,7 @@ Read that file before you act. Do not guess at a setting.
 - how to work in the human's Chrome for a dashboard with no API: the
   connection on port 9222 and the Allow prompt.
 
-`../project-bootstrap/references/hosting.md` answers:
+`references/hosting.md` answers:
 
 - why a hostname answers 502 or 503. Let's Encrypt cannot complete through
   the Cloudflare Tunnel, so the proxy serves a Cloudflare origin certificate;

@@ -24,9 +24,8 @@ When the repository already exists and the task is to align it, read
 "build" with a survey, a gap table, and one plan message, and it says which
 of the steps below apply.
 
-This skill loads only when the human invokes it. `project-operations` is the
-skill agents load later for the secrets and hosting knowledge in
-`references/secrets-and-agent-access.md` and `references/hosting.md`.
+Load each linked skill for its step. Resolve template paths relative to the
+skill that owns them. Pass the same module selection and placeholders throughout.
 
 ## Placeholders
 
@@ -72,7 +71,7 @@ human should have to answer one message, not a series.
 | Domain           | Ask. Assume it is bought and its zone is on Cloudflare (fallback below)  |
 | Domain seed      | One table and a home route listing it, named from the product            |
 | shadcn preset    | Ask for the preset code; `shadcn init --preset <code>` in step 4         |
-| Hosting          | Coolify on the existing VPS, as in `references/hosting.md`               |
+| Hosting          | Coolify on the existing VPS, as in `../project-operations/references/hosting.md`               |
 | Image            | Private, on GHCR, `linux/amd64`                                          |
 | Backups          | Litestream to a per-project B2 bucket, both environments                 |
 | Deploy overlap   | A few seconds of old and new container overlap is acceptable (see hosting part 4) |
@@ -85,7 +84,7 @@ Modules:
 - **Core**, always: toolchain, `packages/db`, `packages/ui`, `apps/server`,
   `apps/e2e`, CI, container image.
 - **Auth**: Better Auth with cookie sessions.
-- **OAuth authorization server**: device grant and JWTs. Required by the two
+- **OAuth authorization server**: authorization code with PKCE, DCR, consent, resource-bound JWTs and CLI device login. Required by the two
   modules below.
 - **MCP door**: `/mcp` server behind OAuth.
 - **Operator API and CLI**: `/api/resources` plus an oclif client.
@@ -99,7 +98,7 @@ scratch zone to use, in the same message as the other inputs. Use
 `<project>.<scratch-zone>` for production and
 `<project>-staging.<scratch-zone>` for staging, under that zone's existing
 wildcard record and tunnel route. "Without a domain" in
-`references/hosting.md` says what changes.
+`../project-operations/references/hosting.md` says what changes.
 
 In one message, ask for what is still unknown (domain, preset code, Coolify
 URL when no memory or earlier project names it, the 1Password account when
@@ -147,27 +146,7 @@ Complete when `nub install` succeeds, `hk check --all --check` passes, and
 
 ### 3. Wire secrets
 
-Read [`references/secrets-and-agent-access.md`](references/secrets-and-agent-access.md).
-Create the service account before reading or creating any other secret. Until
-it exists, every `op` call raises an approval on the human's desktop.
-
-Copy `templates/scripts/setup-1password.sh`,
-`templates/scripts/bootstrap-fnox.sh`, and `templates/fnox.toml`, and
-substitute their placeholders. Do not write a setup script of your own. The
-copied `setup-1password.sh` creates `project-<project>` and the
-`agent-<project>` service account, stores its token as `op-service-account`,
-and runs `bootstrap-fnox.sh` for this machine. Give the human the one command
-that runs it in their own Terminal, with the absolute path of this checkout,
-then poll for its result as the reference describes. The human does not have
-to report back.
-
-`fnox.toml` declares the items that step 10 creates and marks each
-`if_missing = "ignore"`, so entering a worktree prints no 1Password warning
-before they exist. Add the browser-session files only when the project has to
-work in a site without an API.
-
-Complete when the reference's completion line holds. From here on, no command
-may raise a 1Password prompt.
+Run `project-vault` (`../project-vault/SKILL.md`) and meet its completion line.
 
 ### 4. Build the shared packages
 
@@ -183,6 +162,10 @@ migrated image.
 
 ### 5. Build the server application
 
+Run `forms-and-data` (`../forms-and-data/SKILL.md`) as part of core.
+Install the providers and lint override even on a read-only first page.
+Apply its journey checks whenever a form or mutation lands.
+
 Read the server sections of
 [`references/application.md`](references/application.md). Create `apps/server`
 with the four layers, the runtime from `templates/apps/server/src/runtime/`,
@@ -196,9 +179,15 @@ and `SIGTERM` exits cleanly.
 
 ### 6. Add the selected modules
 
-Read [`references/auth-and-agent-surfaces.md`](references/auth-and-agent-surfaces.md)
-and build only the modules settled in step 1, in the order that file lists.
-Each module section names its templates and ends with its own completion line.
+Run the selected modules in dependency order. Include Auth for either bearer
+door and configure their shared authorization server once.
+
+1. `authentication` (`../authentication/SKILL.md`) for cookie sessions.
+2. `mcp-server` (`../mcp-server/SKILL.md`) for OAuth and, when selected, the MCP door.
+3. `operator-cli` (`../operator-cli/SKILL.md`) for operator resources and CLI device login.
+4. `webmcp` (`../webmcp/SKILL.md`) for browser tools.
+5. `seo` (`../seo/SKILL.md`) for agent-readable surfaces. Run its baseline before launch.
+6. [Boundary audit](references/boundary-audit.md) for adapter rules.
 
 Delegate one module, or two small ones that touch the same files, per
 subagent, one at a time. Rerun check, build, and the tests yourself after each
@@ -229,22 +218,11 @@ Complete when the independent run passed and its findings are fixed.
 
 ### 9. Wire CI and delivery
 
-Read [`references/ci-and-delivery.md`](references/ci-and-delivery.md). Copy
-`templates/.github/`, `templates/Dockerfile`, `templates/deploy/`,
-`templates/scripts/release-image.test.ts`, and `templates/communique.toml`, then trim the steps and `[module: …]` blocks of
-unselected modules. Replace `<product-summary>` in `communique.toml` with two
-or three sentences on what the product does and who uses it.
-
-Complete when `nub run lint` passes actionlint, the image builds locally,
-`.github/scripts/smoke-image.sh <image>` passes against it including the
-in-container health probe, `next-release-tag.sh` gives the expected tags for a
-first release, a same-day second release, and an already-released commit,
-the copied `templates/scripts/release-image.test.ts` passes, `hk run pre-push` passes, and a
-communiqué dry run against a local, unpushed tag produces notes.
+Run `ci-delivery` (`../ci-delivery/SKILL.md`) and meet its completion line.
 
 ### 10. Stand up the environments
 
-Read [`references/hosting.md`](references/hosting.md) and do its parts 1 to 6:
+Load `project-operations` (`../project-operations/SKILL.md`). Read `../project-operations/references/hosting.md` and do its parts 1 to 6:
 the survey, the origin certificate, tunnel routes and DNS, the Coolify apps,
 the B2 bucket, and the GitHub environments. For a dashboard without a
 documented API, connect to the human's Chrome as "Driving the human's
@@ -292,7 +270,7 @@ List what this run had to work out that the skill did not say: a missing or
 wrong instruction, a command that failed as written, a template that needed a
 change. Write the list as a proposed patch for the skills repository
 (`lachieh/skills`): for each entry, the file under
-`.apm/skills/project-bootstrap/` and the change to make. That repository is
+`.apm/skills/<owning-skill>/` and the change to make. That repository is
 public. Write every entry with the skill's placeholders, and never include
 this project's hostname, IP address, account or resource id, or a session
 value.

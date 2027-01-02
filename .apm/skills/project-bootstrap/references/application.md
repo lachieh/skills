@@ -56,8 +56,12 @@ the application that renders them.
 
 ## apps/server
 
+Follow `forms-and-data` (`../../forms-and-data/SKILL.md`) on every page. Use
+TanStack Form with Standard Schema for fields and errors, and TanStack Query
+or live TanStack DB collections for server state.
+
 TanStack Start on Vite with React and Tailwind. Dependencies:
-`@tanstack/react-start`, `@tanstack/react-router`, `react`, `react-dom`,
+`@tanstack/react-form`, `@tanstack/react-query`, `@tanstack/react-start`, `@tanstack/react-router`, `react`, `react-dom`,
 `effect`, `drizzle-orm`, `zod`, and the workspace packages. Dev:
 `@tailwindcss/vite`, `@tanstack/router-plugin`, `@vitejs/plugin-react`,
 `@effect/vitest`, `@testing-library/react`, `@testing-library/user-event`,
@@ -162,13 +166,15 @@ fixture spawns. Copy `templates/apps/server/server-entry.ts` with
 then delete the `[module: …]` blocks of unselected modules as its header
 describes. Dispatch order:
 
-1. `/assets/*` from `dist/client/assets`, immutable cache headers, with a
+1. With MCP, serve `/oauth/login` and `/oauth/consent` with no-store, no-referrer,
+   noindex and a frame-ancestors policy before public content. Serve `/assets/*` from `dist/client/assets`, immutable cache headers, with a
    resolved-path check against traversal.
 2. Uploaded media and other files in `dist/client`.
 3. Agent-readable surfaces, when that module is selected.
 4. `/mcp` and `/.well-known/mcp/server-card.json`, with the MCP module.
 5. `/api/resources`, with the operator API module.
-6. `/api/auth/*` and `/.well-known/oauth-protected-resource`, with Auth.
+6. `/api/auth/*` with Auth. With OAuth also forward both protected-resource
+   paths and `/.well-known/oauth-authorization-server/api/auth` to auth.handler.
 7. Everything else: `app.fetch(request)` from `./dist/server/server.js`.
 
 Behaviours to keep while porting:

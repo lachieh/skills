@@ -166,7 +166,7 @@ package's `tsconfig.json` when it starts the server, and those files extend
 install and the image crashes at boot.
 
 There is no Changesets. Releases are date tags cut by the Release workflow
-(see `ci-and-delivery.md`). Changesets also does not recognise `nub.lock` as a
+(see `../../ci-delivery/references/ci-and-delivery.md`). Changesets also does not recognise `nub.lock` as a
 workspace, so from the root it tags `v<version>`, which matches neither CD's
 tag trigger nor the production environment's tag policy.
 
@@ -273,6 +273,9 @@ The root `vitest.config.ts` stands alone with `include: ['scripts/**/*.test.ts']
 and `name: 'scripts'`.
 
 ## Oxlint and Oxfmt
+
+In step 5 add the client data override in `../../forms-and-data/templates/client-data.ts`
+to `overrides` by default. Keep it when adding the optional boundary audit.
 
 No ESLint and no Prettier. `oxlint.config.ts`:
 

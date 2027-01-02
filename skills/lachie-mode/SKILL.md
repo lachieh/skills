@@ -94,6 +94,13 @@ Use the procedure that owns the work rather than restating it here.
 - Run a live session with `working-session` when the human wants to watch the
   running app and request changes as they go.
 - Move work to a new thread with `handoff`.
+- Build React forms and manage cached or live server data with `forms-and-data`.
+- Add or adapt Better Auth cookie sessions, sign-in forms, session guards and database-backed rate limits in a TypeScript application with `authentication`.
+- Add or repair a remote Streamable HTTP MCP server, OAuth discovery, dynamic client registration, PKCE login and consent, or resource-bound JWTs for MCP and CLI clients with `mcp-server`.
+- Build or extend an operator REST API and oclif CLI with device login, environment contexts and scoped resource operations with `operator-cli`.
+- Expose page-scoped tools to browser agents with document.modelContext, React and Zod with `webmcp`.
+- Configure or migrate a per-project 1Password vault, service account and fnox setup for a repository, machine or worktree with `project-vault`.
+- Add or update GitHub Actions checks, container builds, smoke tests, staging deployments, production promotion and rollback workflows with `ci-delivery`.
 - Handle secrets, hosting, and DNS in a bootstrapped project with
   `project-operations`.
 - Remove merged worktrees and settle finished threads with `tidy`.

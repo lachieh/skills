@@ -59,6 +59,12 @@ reporting a merge to `main`, say it reached staging and not production.
 - Check a change where the human will use it: the deployed address, the
   running instance, or a screenshot for anything visible.
 
+## Client code
+
+- Use TanStack Form and a Standard Schema for every form, including WebMCP
+  actions. Use TanStack Query or TanStack DB for server data. Keep fetch in
+  API adapters. Follow the `forms-and-data` skill.
+
 ## Pull requests
 
 - Load `technical-writing` and `unslop` and apply them to the title and body
@@ -66,7 +72,7 @@ reporting a merge to `main`, say it reached staging and not production.
 - Lead with the problem and the resulting behaviour. Say what ran and what it
   established.
 - This repository was created from the `project-bootstrap` skill in
-  `lachieh/skills`. When you fix a file that came from one of its templates
+  `lachieh/skills`. When you fix a file that came from a template in that skill or a linked skill
   (the workflows and scripts under `.github/`, `Dockerfile`, `deploy/`,
   `fnox.toml`, `scripts/bootstrap-fnox.sh`, `scripts/setup-1password.sh`),
   tell the human and give them the matching change for that skill as a patch.

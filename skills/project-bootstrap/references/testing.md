@@ -122,3 +122,11 @@ Conventions:
 Full-suite and e2e results from a machine running several agents are
 unreliable: wall-clock timeouts fire under load. Run focused suites locally and
 let CI arbitrate the full run.
+
+## Selected journeys
+
+For MCP run the OAuth completion checks in `../../mcp-server/references/oauth.md#completion`
+with real registration, PKCE, login, consent, token exchange, refresh and
+`tools/list`. Include CLI device login when selected. For each interactive
+page run the form and data checks in `../../forms-and-data/references/lifecycle.md`,
+including WebMCP submissions on pages that register them.
